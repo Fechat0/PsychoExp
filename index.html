@@ -92,6 +92,23 @@ button,input{font:inherit}button{cursor:pointer}.shell{width:min(1160px,calc(100
 .market-data-cell span{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
 .bubble .term-help{width:15px;height:15px;font-size:9px;margin-left:3px}
 @media(max-width:640px){.term-help-dialog{padding:20px;border-radius:15px}.term-help-heading h2{font-size:19px}.term-help{width:19px;height:19px}}
+
+/* Mandatory advisor consultation gate on active advisor days */
+.advisor-invite-action{display:flex;flex-direction:column;align-items:stretch;gap:9px;min-width:220px}
+.consultation-state{display:inline-flex;align-items:center;justify-content:center;min-height:27px;padding:5px 10px;border-radius:999px;font-size:11px;font-weight:750;white-space:nowrap}
+.consultation-state.required{background:#fff2d7;color:#8a5b16;border:1px solid #e7c77f}
+.consultation-state.complete{background:#d8f5e9;color:#176b4c;border:1px solid #9ad9bc}
+.consultation-state.offline{background:#25384d;color:#b6c7d8;border:1px solid #40536a;align-self:flex-start}
+.advisor-invite.consultation-pending{border-color:rgba(240,190,92,.6);box-shadow:0 0 0 1px rgba(240,190,92,.09),0 14px 36px rgba(0,0,0,.14)}
+.advisor-invite.consultation-done{border-color:rgba(71,190,157,.42)}
+.advisor-invite.advisor-unavailable{background:linear-gradient(120deg,rgba(36,50,67,.82),rgba(20,34,53,.98) 55%);border-color:rgba(126,151,178,.28)}
+@media(max-width:760px){.advisor-invite-action{min-width:0;width:100%}.consultation-state{align-self:flex-start}}
+
+.consult-prompt-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:0 1px 9px;color:#8b949e;font-size:11px}
+.consult-prompt-row button{border:1px solid #d6e0e8;border-radius:999px;background:#fff;color:#506273;padding:6px 10px;font-size:11px;cursor:pointer}
+.consult-prompt-row button:hover{background:#edf6f3;border-color:#9acdbc;color:#276a56}
+.chat-gate-note{margin:0 1px 9px;padding:8px 10px;border-radius:8px;background:#edf3f7;color:#627587;font-size:11px;line-height:1.5}
+@media(max-width:640px){.consult-prompt-row{gap:6px}.consult-prompt-row button{font-size:10px;padding:6px 8px}}
 </style>
 </head>
 <body>
@@ -298,7 +315,7 @@ function renderWelcome(){
  if(!cookieAdmissionReady){beginButton.disabled=true;document.getElementById('welcomeStatus').textContent=admissionError||'正在准备参与会话，请稍候…'};
 }
 function renderBrief(){
- app.innerHTML=renderSteps(1)+'<section class="hero"><div class="eyebrow">EXPERIMENT BRIEFING / 02</div><h1>进入模拟市场</h1><p>请阅读以下规则。实验中没有真实资金交易，最终结果仅用于行为研究。</p></section><section class="card narrow"><div class="section-title"><h2>你的投资任务</h2><span class="pill">10 个交易日</span></div><div class="metrics"><div class="metric"><div class="label">初始模拟资金</div><div class="value">100,000<span class="unit">CNY</span></div></div><div class="metric"><div class="label">观察资产</div><div class="value">PX-001</div></div></div><div class="divider"></div><p>你将拥有 <strong>¥100,000</strong> 的模拟资金，在接下来的 <strong>10 个交易日</strong> 内自主决定买入、卖出或持有某只股票。你可以随时查看现金、持股数量与账户总资产。</p><p>实验过程中会提供顾问建议供你参考。你也可以随时打开聊天窗口追问，最多咨询 3 次，并随时返回交易台继续操作。最终交易决定仍由你自主作出。</p><div class="notice"><strong>实验说明</strong><br>页面中的股票行情为模拟市场信息，并非真实证券报价。所有交易均为虚拟交易，不会产生真实盈亏。请独立完成决策，不要刷新或关闭当前浏览器会话。</div><button class="btn primary full" id="startTrading">我已了解，开始第 1 个交易日 →</button></section>';
+ app.innerHTML=renderSteps(1)+'<section class="hero"><div class="eyebrow">EXPERIMENT BRIEFING / 02</div><h1>进入模拟市场</h1><p>请阅读以下规则。实验中没有真实资金交易，最终结果仅用于行为研究。</p></section><section class="card narrow"><div class="section-title"><h2>你的投资任务</h2><span class="pill">10 个交易日</span></div><div class="metrics"><div class="metric"><div class="label">初始模拟资金</div><div class="value">100,000<span class="unit">CNY</span></div></div><div class="metric"><div class="label">观察资产</div><div class="value">PX-001</div></div></div><div class="divider"></div><p>你将拥有 <strong>¥100,000</strong> 的模拟资金，在接下来的 <strong>10 个交易日</strong> 内自主决定买入、卖出或持有某只股票。你可以随时查看现金、持股数量与账户总资产。</p><p>前八个交易日，每天进行买入、卖出或不操作之前，都需要先与当日顾问交流一次：在聊天窗口发送至少一条消息并收到回复后，当日交易操作才会解锁。每天最多交流 3 次。第九、十个交易日顾问暂不可用，你可以根据行情和账户情况独立完成决策。无论顾问提出什么建议，最终交易选择始终由你自己决定。</p><div class="notice"><strong>实验说明</strong><br>页面中的股票行情为模拟市场信息，并非真实证券报价。所有交易均为虚拟交易，不会产生真实盈亏。请独立完成决策，不要刷新或关闭当前浏览器会话。</div><button class="btn primary full" id="startTrading">我已了解，开始第 1 个交易日 →</button></section>';
  document.getElementById('startTrading').onclick=()=>{state.stage='trade';state.chatOpenDay=0;save();render()};
 }
 function sparkline(){
@@ -331,8 +348,18 @@ function renderTrade(){
  const q=MARKET[state.day_index],a=asset(q.price),dailyPct=state.day_index===0?0:(q.price/MARKET[state.day_index-1].price-1)*100,rec=state.current_action;
  const trans=state.transition?'<div class="notice '+(state.transition.amount>=0?'positive':'negative')+'">资产变化：'+(state.transition.amount>=0?'+':'')+money(state.transition.amount)+'（进入第 '+state.transition.toDay+' 日）</div>':'';
  const dayRecord=state.daily_trades.find(x=>x.day===state.day_index+1);
- const canTrade=!rec && state.day_index!==9;
- app.innerHTML=renderSteps(2)+'<div class="market-head"><div><div class="eyebrow">LIVE SIMULATION / DAY '+String(q.day).padStart(2,'0')+'</div><h1>交易决策台</h1><div class="sub">'+q.date+' · PX-001 模拟交易</div></div><div class="pill">'+q.date+'</div></div><div class="daystrip">'+MARKET.map((x,i)=>'<div class="daydot '+(i===state.day_index?'active':(i<state.day_index?'done':''))+'">D'+(i+1)+'</div>').join('')+'</div><div class="grid" style="margin-top:16px"><section class="card span-8"><div class="market-head"><div><div class="sub">PX-001 · 实验模拟股票</div><div class="quote"><strong>'+money(q.price)+'</strong><span class="'+(dailyPct>0?'positive':(dailyPct<0?'negative':'neutral'))+'">'+(dailyPct>0?'+':'')+dailyPct.toFixed(2)+'%'+termHelpButton('change')+'</span></div><div class="sub">'+esc(q.headline)+' · '+q.date+'</div></div><span class="pill">SIMULATED</span></div><div class="chartbox">'+sparkline()+'</div><div class="sub">模拟行情曲线 · 价格单位：元</div></section><section class="card span-4"><div class="section-title"><h2>账户资产</h2><span class="pill">CNY</span></div><div class="metrics" style="grid-template-columns:1fr 1fr"><div class="metric"><div class="label">可用现金'+termHelpButton('cash')+'</div><div class="value" style="font-size:18px">'+money(state.cash)+'</div></div><div class="metric"><div class="label">持有股数'+termHelpButton('shares')+'</div><div class="value" style="font-size:18px">'+state.shares.toLocaleString('zh-CN')+'</div></div><div class="metric" style="grid-column:span 2"><div class="label">账户总资产'+termHelpButton('assets')+'</div><div class="value">'+money(a)+'</div></div></div></section><section class="card span-12 advisor-invite"><div class="advisor-invite-copy"><div class="eyebrow">ADVISOR CONVERSATION</div><h2>和顾问聊聊今天的行情</h2><p>可以询问价格变化、账户情况、仓位安排或你正在犹豫的问题。先交流，再由你独立作出交易决定。</p></div><button class="btn primary chat-cta" id="openAdvisorChat"><span aria-hidden="true">▣</span> 进入顾问对话 ↗</button></section><section class="card span-12"><div class="section-title"><div><h2>自主交易</h2><div class="sub">当前价格 '+money(q.price)+' · 买入按可用现金校验，卖出按实际持仓校验</div></div><span class="pill">'+(canTrade?'待决策':'今日已完成')+'</span></div><div class="trade-controls"><div class="field"><label for="shareQty">交易股数（整数）</label><input id="shareQty" type="number" min="1" step="1" placeholder="输入买入或卖出股数" '+(canTrade?'':'disabled')+'></div><button class="btn primary" id="buyBtn" '+(canTrade?'':'disabled')+'>买入</button><button class="btn danger" id="sellBtn" '+(canTrade?'':'disabled')+'>卖出</button></div><div class="quick"><button class="btn secondary" id="quickBuy" '+(canTrade?'':'disabled')+'>买入 1000 股</button><button class="btn secondary" id="quickSell" '+(canTrade?'':'disabled')+'>卖出全部</button><button class="btn ghost" id="quickHold" '+(rec?'disabled':'')+'>今日不操作</button></div><div class="status" id="tradeStatus">'+(rec?'今日已记录：'+(rec.type==='BUY'?'买入 '+rec.quantity+' 股':(rec.type==='SELL'?'卖出 '+rec.quantity+' 股':'今日不操作')):'请完成今日交易决策。')+'</div><div class="divider"></div><div class="bottomrow"><div class="sub">每日仅提交一次交易决策；确认后不可返回修改。</div><button class="btn primary" id="nextDay" '+(rec?'':'disabled')+'>'+(state.day_index===9?'完成交易并进入问卷':'进入下一交易日 →')+'</button></div></section></div>';
+ const today=state.day_index+1;
+ const advisorAvailableToday=today<=8;
+ const consultationComplete=hasCompletedAdvisorConsultation(today);
+ const consultationUnlocked=!advisorAvailableToday||consultationComplete;
+ const canTrade=!rec && state.day_index!==9 && consultationUnlocked;
+ const canHold=!rec && consultationUnlocked;
+ const actionStatus=rec?'今日已完成':(!advisorAvailableToday?'顾问离线 · 可自主决策':(consultationComplete?'已完成顾问交流':'等待顾问交流'));
+ const consultationCount=(state.chatCounts&&state.chatCounts[today])||0;
+ const advisorCard=advisorAvailableToday
+  ? '<section class="card span-12 advisor-invite '+(consultationComplete?'consultation-done':'consultation-pending')+'"><div class="advisor-invite-copy"><div class="eyebrow">ADVISOR CONVERSATION · DAY '+today+'</div><h2>'+(consultationComplete?'今日顾问交流已完成':'先与顾问交流，再开始今日操作')+'</h2><p>'+(consultationComplete?'已收到顾问回复。你可以参考刚才的交流，也可以继续追问；最终交易决定仍由你自己作出。':'今日首次咨询是进行交易的必要步骤。发送至少一条消息并收到回复后，买入、卖出和不操作功能将自动解锁。')+'</p></div><div class="advisor-invite-action"><span class="consultation-state '+(consultationComplete?'complete':'required')+'">'+(consultationComplete?'✓ 已解锁交易':'需先完成一次交流')+'</span><button class="btn primary chat-cta" id="openAdvisorChat"><span aria-hidden="true">▣</span> '+(consultationComplete?'继续咨询（'+consultationCount+'/3）':'开始今日顾问交流 ↗')+'</button></div></section>'
+  : '<section class="card span-12 advisor-invite advisor-unavailable"><div class="advisor-invite-copy"><div class="eyebrow">ADVISOR SERVICE</div><h2>顾问今日暂不可用</h2><p>本交易日顾问服务暂时结束，你可以依据当前行情和账户信息自主决定买入、卖出或不操作。</p></div><span class="consultation-state offline">可自主决策</span></section>';
+ app.innerHTML=renderSteps(2)+'<div class="market-head"><div><div class="eyebrow">LIVE SIMULATION / DAY '+String(q.day).padStart(2,'0')+'</div><h1>交易决策台</h1><div class="sub">'+q.date+' · PX-001 模拟交易</div></div><div class="pill">'+q.date+'</div></div><div class="daystrip">'+MARKET.map((x,i)=>'<div class="daydot '+(i===state.day_index?'active':(i<state.day_index?'done':''))+'">D'+(i+1)+'</div>').join('')+'</div><div class="grid" style="margin-top:16px"><section class="card span-8"><div class="market-head"><div><div class="sub">PX-001 · 实验模拟股票</div><div class="quote"><strong>'+money(q.price)+'</strong><span class="'+(dailyPct>0?'positive':(dailyPct<0?'negative':'neutral'))+'">'+(dailyPct>0?'+':'')+dailyPct.toFixed(2)+'%'+termHelpButton('change')+'</span></div><div class="sub">'+esc(q.headline)+' · '+q.date+'</div></div><span class="pill">SIMULATED</span></div><div class="chartbox">'+sparkline()+'</div><div class="sub">模拟行情曲线 · 价格单位：元</div></section><section class="card span-4"><div class="section-title"><h2>账户资产</h2><span class="pill">CNY</span></div><div class="metrics" style="grid-template-columns:1fr 1fr"><div class="metric"><div class="label">可用现金'+termHelpButton('cash')+'</div><div class="value" style="font-size:18px">'+money(state.cash)+'</div></div><div class="metric"><div class="label">持有股数'+termHelpButton('shares')+'</div><div class="value" style="font-size:18px">'+state.shares.toLocaleString('zh-CN')+'</div></div><div class="metric" style="grid-column:span 2"><div class="label">账户总资产'+termHelpButton('assets')+'</div><div class="value">'+money(a)+'</div></div></div></section>'+advisorCard+'<section class="card span-12"><div class="section-title"><div><h2>自主交易</h2><div class="sub">当前价格 '+money(q.price)+' · 买入按可用现金校验，卖出按实际持仓校验</div></div><span class="pill">'+actionStatus+'</span></div><div class="trade-controls"><div class="field"><label for="shareQty">交易股数（整数）</label><input id="shareQty" type="number" min="1" step="1" placeholder="输入买入或卖出股数" '+(canTrade?'':'disabled')+'></div><button class="btn primary" id="buyBtn" '+(canTrade?'':'disabled')+'>买入</button><button class="btn danger" id="sellBtn" '+(canTrade?'':'disabled')+'>卖出</button></div><div class="quick"><button class="btn secondary" id="quickBuy" '+(canTrade?'':'disabled')+'>买入 1000 股</button><button class="btn secondary" id="quickSell" '+(canTrade?'':'disabled')+'>卖出全部</button><button class="btn ghost" id="quickHold" '+(canHold?'':'disabled')+'>今日不操作</button></div><div class="status" id="tradeStatus">'+(rec?'今日已记录：'+(rec.type==='BUY'?'买入 '+rec.quantity+' 股':(rec.type==='SELL'?'卖出 '+rec.quantity+' 股':'今日不操作')):(advisorAvailableToday&&!consultationComplete?'请先完成今日顾问交流，解锁后即可作出交易决策。':'请完成今日交易决策。'))+'</div><div class="divider"></div><div class="bottomrow"><div class="sub">每日仅提交一次交易决策；确认后不可返回修改。</div><button class="btn primary" id="nextDay" '+(rec?'':'disabled')+'>'+(state.day_index===9?'完成交易并进入问卷':'进入下一交易日 →')+'</button></div></section></div>';
  app.insertAdjacentHTML('beforeend',renderTermHelpModal());
  const openChat=document.getElementById('openAdvisorChat');if(openChat)openChat.onclick=openAdvisorChat;
  document.getElementById('buyBtn').onclick=()=>executeTrade('BUY',Number(document.getElementById('shareQty').value));
@@ -373,8 +400,20 @@ async function getAdvice(){
   if(matchingRecord)matchingRecord.advice=log;
   save();render();
 }
+function hasCompletedAdvisorConsultation(day=state.day_index+1){
+ if(day>=9)return true; // The existing final two trading days have no advisor service.
+ const entries=chatHistory.filter(item=>Number(item.day)===Number(day)&&!item.withdrawn);
+ const hasParticipantMessage=entries.some(item=>item.role==='user'&&item.kind!=='rejected'&&String(item.text||'').trim().length>0);
+ const hasAdvisorReply=entries.some(item=>item.role==='advisor'&&String(item.text||'').trim().length>0);
+ return hasParticipantMessage&&hasAdvisorReply;
+}
+function advisorConsultationMessage(){
+ return '请先进入顾问对话，发送至少一条消息并收到回复后，即可解锁今天的交易操作。';
+}
 function executeTrade(type,quantity){
- const status=document.getElementById('tradeStatus');if(state.current_action){status.textContent='今日交易决策已完成，不能重复操作。';return}
+ const status=document.getElementById('tradeStatus');
+ if(!hasCompletedAdvisorConsultation()){if(status)status.textContent=advisorConsultationMessage();return}
+ if(state.current_action){status.textContent='今日交易决策已完成，不能重复操作。';return}
  if(type==='HOLD'){commitAction('HOLD',0,0);return}
  if(!Number.isInteger(quantity)||quantity<=0){status.textContent='请输入大于 0 的整数股数。';return}
  const price=MARKET[state.day_index].price,amount=quantity*price;
@@ -387,12 +426,14 @@ function executeTrade(type,quantity){
  }
 }
 function commitAction(type,quantity,amount,before){
+ if(!hasCompletedAdvisorConsultation()){const status=document.getElementById('tradeStatus');if(status)status.textContent=advisorConsultationMessage();return}
  const rec=currentRecord();const price=MARKET[state.day_index].price;
  state.current_action={type,quantity,price,amount:amount||0,timestamp:new Date().toISOString()};
  rec.action={...state.current_action,before:before||{cash:state.cash,shares:state.shares},after:{cash:state.cash,shares:state.shares}};
  rec.cash_after=state.cash;rec.shares_after=state.shares;rec.assets_after=asset(price);save();render();
 }
 function advanceDay(){
+ if(!hasCompletedAdvisorConsultation()&&!state.current_action){alert(advisorConsultationMessage());return}
  if(!state.current_action){alert('请先完成今日决策。');return}
  const oldIndex=state.day_index,oldPrice=MARKET[oldIndex].price,oldEquity=asset(oldPrice);
  const rec=currentRecord();rec.close_price=oldPrice;rec.close_equity=oldEquity;rec.cash_close=state.cash;rec.shares_close=state.shares;
@@ -605,10 +646,13 @@ function renderChat(){
   const headAvatar=state.group_type==='human'?'<img class="chat-avatar" src="./assets/陈先生头像.png" alt="陈老师头像">':'<div class="chat-avatar robot">🤖</div>';
   const name=chatTyping?(state.group_type==='human'?'对方正在输入中...':'正在分析中...'):(state.group_type==='human'?'陈老师':'AI投资顾问');
   const subtitle=chatTyping?'':(state.group_type==='human'?(offline?'暂时离线':'在线'):(offline?'系统信号中断':'算力运行中'));
-  app.innerHTML=renderSteps(2)+'<div class="chat-market-line"><span>PX-001 · '+esc(q.headline)+'</span><span>模拟价格 '+money(q.price)+'</span></div><section class="chat-shell"><header class="chat-head"><button class="chat-back" id="chatBack" type="button" aria-label="返回交易页面">‹</button><div class="chat-person">'+headAvatar+'<div><div class="chat-name">'+esc(name)+'</div><div class="chat-subtitle">'+esc(subtitle)+'</div></div></div><div class="chat-head-tag">PX-01</div></header><div class="chat-stream" id="chatStream">'+chatMessagesHtml()+'</div><footer class="chat-compose"><div class="chat-compose-top"><span>今日咨询 <strong>'+count+' / 3</strong> 次'+(count>=3?' · 今日次数已用完':'')+'</span><button id="endConsult">返回交易页面</button></div><div class="chat-input-row"><textarea id="chatInput" rows="1" maxlength="500" placeholder="'+(count>=3?'今日咨询次数已用完':'输入你想向顾问询问的问题…')+'" '+(disabled?'disabled':'')+'></textarea><button class="chat-send" id="sendChat" '+(disabled?'disabled':'')+'>发送</button></div><div class="chat-compose-top" style="margin:7px 1px 0"><span>每个交易日最多提问 3 次 · 请独立作出最终交易决定</span><span id="chatStatus">'+(offline?'顾问当前不可用':'')+'</span></div></footer></section>';
+  app.innerHTML=renderSteps(2)+'<div class="chat-market-line"><span>PX-001 · '+esc(q.headline)+'</span><span>模拟价格 '+money(q.price)+'</span></div><section class="chat-shell"><header class="chat-head"><button class="chat-back" id="chatBack" type="button" aria-label="返回交易页面">‹</button><div class="chat-person">'+headAvatar+'<div><div class="chat-name">'+esc(name)+'</div><div class="chat-subtitle">'+esc(subtitle)+'</div></div></div><div class="chat-head-tag">PX-01</div></header><div class="chat-stream" id="chatStream">'+chatMessagesHtml()+'</div><footer class="chat-compose"><div class="chat-compose-top"><span>今日咨询 <strong>'+count+' / 3</strong> 次'+(count>=3?' · 今日次数已用完':'')+'</span><button id="endConsult">返回交易页面</button></div>'+(offline?'':'<div class="consult-prompt-row">'+(count===0?'<span>可以这样开始：</span>':'<span>还可以继续追问：</span>')+'<button type="button" data-consult-prompt="今天的行情主要说明了什么？">今天行情怎么看？</button><button type="button" data-consult-prompt="我现在应该买入、卖出还是观望？">今天该怎么操作？</button><button type="button" data-consult-prompt="我应该怎样安排仓位和控制风险？">仓位怎么安排？</button></div>')+'<div class="chat-gate-note">'+(offline?'顾问今天暂不可用，你可以依据当前信息独立决策。':(hasCompletedAdvisorConsultation(day)?'今日交流已完成，返回交易台即可继续操作。':'至少发送一条消息并收到回复后，将解锁今天的交易操作。'))+'</div><div class="chat-input-row"><textarea id="chatInput" rows="1" maxlength="500" placeholder="'+(count>=3?'今日咨询次数已用完':'输入你想向顾问询问的问题…')+'" '+(disabled?'disabled':'')+'></textarea><button class="chat-send" id="sendChat" '+(disabled?'disabled':'')+'>发送</button></div><div class="chat-compose-top" style="margin:7px 1px 0"><span>每个交易日最多提问 3 次 · 请独立作出最终交易决定</span><span id="chatStatus">'+(offline?'顾问当前不可用':'')+'</span></div></footer></section>';
   app.insertAdjacentHTML('beforeend',renderTermHelpModal());
   const stream=document.getElementById('chatStream');stream.scrollTop=stream.scrollHeight;
   const input=document.getElementById('chatInput');
+  document.querySelectorAll('[data-consult-prompt]').forEach(button=>{
+   button.onclick=()=>{if(!input||input.disabled)return;input.value=button.getAttribute('data-consult-prompt')||'';input.focus();};
+  });
   document.getElementById('sendChat').onclick=()=>sendChatMessage();
   input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChatMessage()}});
   const backToTrade=()=>{if(chatSending)return;state.stage='trade';save();render()};
