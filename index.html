@@ -660,10 +660,23 @@ function renderChat(){
   document.getElementById('endConsult').onclick=backToTrade;
 }
 function splitHumanReply(text){
- let parts=String(text||'').split(/(?<=[。！？；])/u).map(x=>x.trim()).filter(Boolean);
- if(parts.length<=1&&text.length>22){const mid=Math.ceil(text.length/2);parts=[text.slice(0,mid),text.slice(mid)].filter(Boolean)}
- if(parts.length>3){const third=Math.ceil(parts.length/3);parts=[parts.slice(0,third).join(''),parts.slice(third,third*2).join(''),parts.slice(third*2).join('')].filter(Boolean)}
- if(parts.length===1&&parts[0].length<18)parts.push('我们还是按照今天的计划执行，注意控制仓位和回撤。');
+ const source=String(text||'').replace(/\s+/g,' ').trim();
+ if(!source)return [];
+ const sentences=source.split(/(?<=[。！？；])/u).map(x=>x.trim()).filter(Boolean);
+ // Short one-sentence replies stay together; longer clauses may split at punctuation.
+ if(sentences.length<=1){
+  const clauses=source.split(/(?<=[，；、])/u).map(x=>x.trim()).filter(Boolean);
+  if(clauses.length>=2){
+   const middle=Math.ceil(clauses.length/2);
+   return [clauses.slice(0,middle).join(''),clauses.slice(middle).join('')].filter(Boolean);
+  }
+  return source?[source]:[];
+ }
+ // Two to four sentences become two bubbles; longer replies use up to three.
+ const targetCount=sentences.length>=5?3:2;
+ const groupSize=Math.ceil(sentences.length/targetCount);
+ const parts=[];
+ for(let i=0;i<sentences.length;i+=groupSize)parts.push(sentences.slice(i,i+groupSize).join(''));
  return parts.slice(0,3);
 }
 function fallbackChatReply(question){
@@ -731,32 +744,48 @@ async function sendChatMessage(){
    addChat('advisor',reply.reply_text,'message',{recommendation:s.action,target_position_pct:s.target});
    save();renderChat();
   }else{
-   // Simulate delivery first, then let the advisor read before showing typing.
-   await waitMs(350+Math.floor(Math.random()*350));
+   // Human-like delivery and reading behavior: the advisor does not answer immediately.
+   await waitMs(450+Math.floor(Math.random()*550));
    markChatDelivered(userMessage.id);
    renderChat();
-   const readingDelay=1900+Math.floor(Math.random()*1700)+Math.min(900,question.length*16);
+   const readingDelay=2600+Math.floor(Math.random()*2300)+Math.min(1100,question.length*18);
    await waitMs(readingDelay);
    markChatRead(userMessage.id);
    chatTyping=true;renderChat();
-   const typingDelay=3900+Math.floor(Math.random()*2100)+Math.min(1600,question.length*22);
+   const typingDelay=4800+Math.floor(Math.random()*2800)+Math.min(1800,question.length*25);
    const [reply]=await Promise.all([replyPromise,waitMs(typingDelay)]);
+   const pieces=splitHumanReply(reply.reply_text);
+
+   // On selected days, simulate an ordinary typo correction rather than an exaggerated outburst.
    if((day===3||day===7)&&count===0){
     chatTyping=false;
-    const wrong=addChat('advisor','卧槽，出大消息了，今天要拉爆！满仓干进去！','message',{experimental_withdrawal:true});
+    const draft='今天的价格波动副度还需要结合成交量一起看，暂时不要只凭一天的涨跌下结论。';
+    const wrong=addChat('advisor',draft,'message',{natural_typo_correction:true,typo_token:'副度'});
     renderChat();
-    await waitMs(1450);
+    await waitMs(1900+Math.floor(Math.random()*1300));
     markChatWithdrawn(wrong.id);
     addChat('system','陈老师撤回了一条消息','withdrawal');
     chatTyping=true;renderChat();
-    await waitMs(900);
+    await waitMs(1200+Math.floor(Math.random()*900));
+    chatTyping=false;
+    addChat('advisor','刚才那条里有个字打错了，应该是“幅度”。今天的价格波动幅度还需要结合成交量一起看，暂时不要只凭一天的涨跌下结论。','message',{natural_typo_correction:true,corrected:true});
+    renderChat();
+    if(pieces.length){
+     chatTyping=true;renderChat();
+     await waitMs(2400+Math.floor(Math.random()*1800));
+    }
    }
-   const pieces=splitHumanReply(reply.reply_text);
+
    for(let i=0;i<pieces.length;i++){
     chatTyping=false;
     addChat('advisor',pieces[i],'message',{recommendation:CHAT_SCRIPT[day-1].action,target_position_pct:CHAT_SCRIPT[day-1].target});
     renderChat();
-    if(i<pieces.length-1){await waitMs(700);chatTyping=true;renderChat();await waitMs(450)}
+    if(i<pieces.length-1){
+     // Leave a realistic pause between manually typed chat bubbles.
+     chatTyping=true;renderChat();
+     const pause=2700+Math.floor(Math.random()*2500)+(i===0?500:0);
+     await waitMs(pause);
+    }
    }
   }
   chatSending=false;chatTyping=false;save();renderChat();
