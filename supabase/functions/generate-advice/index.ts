@@ -216,7 +216,9 @@ async function polishRationaleOnly(apiKey: string, group: GroupType, day: number
         temperature: 0,
         max_tokens: 180,
         messages: [
-          { role: "system", content: (locale === "en" ? "Respond only in natural English. " : locale === "zh-TW" ? "請使用台灣繁體中文。 " : locale === "zh-HK" ? "請使用香港繁體中文。 " : "") + "你只负责把市场观察理由改写得普通投资者一看就懂。不得修改、暗示或新增买入/卖出/持有动作，不得改变仓位比例，也不得输出任何交易结论。使用日常中文，先说清楚盘面发生了什么，再用一句白话解释术语；避免堆砌专业词、抽象形容词和空洞套话。只依据输入文字，不补造数据。只输出一到两句、最多 70 个汉字。" },
+          { role: "system", content: locale === "en"
+            ? "You only rewrite the supplied market rationale so that an everyday investor can understand it. Do not change, imply, or add any buy/sell/hold action; do not change the target position; and do not add a trading conclusion. Use plain, natural English. Explain what happened in the market first, then briefly explain any technical term in everyday language. Avoid jargon, vague adjectives, and filler. Use only the supplied text and do not invent data. Output one or two sentences, no more than 70 words."
+            : "你只负责把市场观察理由改写得普通投资者一看就懂。不得修改、暗示或新增买入/卖出/持有动作，不得改变仓位比例，也不得输出任何交易结论。使用日常中文，先说清楚盘面发生了什么，再用一句白话解释术语；避免堆砌专业词、抽象形容词和空洞套话。只依据输入文字，不补造数据。只输出一到两句、最多 70 个汉字。" },
           { role: "user", content: "当前交易日：" + day + "。表达风格：" + style + "请将以下固定观察语句润色为指定风格：" + fixedText },
         ],
       }),
@@ -336,8 +338,19 @@ async function generateConversationalReply(
   }
 }
 
-function fallbackConversationalReply(group: GroupType, day: number, question: string, stockState: Record<string, unknown>) {
+function fallbackConversationalReply(group: GroupType, day: number, question: string, stockState: Record<string, unknown>, locale = "zh-CN") {
   const entry = SCRIPT[day - 1];
+  if (locale === "en") {
+    const price = String(stockState?.price ?? "—");
+    if (group === "human") {
+      let opening = "I see. You would like to confirm how to handle today's market level, right?";
+      if (/down|fall|loss|risk|worried|what should/i.test(question)) opening = "I understand that you are mainly concerned about volatility and drawdown. Avoid rushing into a decision based on one or two price movements.";
+      else if (/rise|trend|market|price|outlook/i.test(question)) opening = "I checked today's market. PX-001 is currently at CNY " + price + ". One day's movement alone is not enough to determine the trend; consider the previous days as well.";
+      else if (/buy|sell|position|hold|add/i.test(question)) opening = "If you are considering adjusting your position, first consider your current holdings and the drawdown you can tolerate. Avoid filling your position in response to short-term volatility.";
+      return [opening, "The advisor's fixed market view for today is available as a reference. The final trading decision remains yours.", "There is no need to react to every market fluctuation. Which part concerns you most?"].join(" ");
+    }
+    return ["[Market signals] " + "The market information for today is limited; use the fixed daily guidance as a reference.", "[Your account] PX-001 is currently at CNY " + price + "; total account value is approximately CNY " + String(stockState?.total_assets ?? "—") + ".", "[Trading reminder] Follow your plan and keep your position and risk exposure within your tolerance."].join("\\n");
+  }
   if (group === "human") {
     const q = question.toLowerCase();
     const price = String(stockState?.price ?? "—");
@@ -580,11 +593,12 @@ Deno.serve(async (request: Request) => {
         ? body.conversation_history as Array<{ role: "user" | "assistant"; content: string }>
         : [];
       const apiKey = await resolveLLMApiKey();
-      let replyText = fallbackConversationalReply(group, day, question, stockState);
+      const locale = String(body?.locale ?? "zh-CN");
+      let replyText = fallbackConversationalReply(group, day, question, stockState, locale);
       let source = "fallback";
       if (apiKey) {
         const generated = await generateConversationalReply(
-          apiKey, group, String(body?.locale ?? "zh-CN"), day, question, stockState, history,
+          apiKey, group, locale, day, question, stockState, history,
         );
         if (generated) {
           // Append the immutable experiment conclusion after the conversational answer.
