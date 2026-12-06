@@ -314,7 +314,8 @@ function showDetail(id){
  const d=parseJSON(r.daily_trades),days=Array.isArray(d)?d:(d.days||[]),adv=Array.isArray(d.advice_log)?d.advice_log:(r.advice_log||[]);
  const code=rowGroupCode(r),advisor=r.group_type==='human'?'人类顾问':'AI 系统';
  $('detailTitle').textContent='被试详情 · '+r.subject_id;
- $('detailMeta').textContent=code+' · '+advisor+' · 提交时间 '+(r.created_at?new Date(r.created_at).toLocaleString('zh-CN'):'未知');
+ const localeLabels={'zh-TW':'繁體中文（台灣）','zh-HK':'繁體中文（香港）','zh-CN':'简体中文','en':'English'};
+ $('detailMeta').textContent=code+' · '+advisor+' · 参与语言 '+(localeLabels[r.locale]||'简体中文（旧记录）')+' · 提交时间 '+(r.created_at?new Date(r.created_at).toLocaleString('zh-CN'):'未知');
  $('tradeDetail').textContent=JSON.stringify({group_code:code,group_type:r.group_type,daily_trades:days,final_cash:r.final_cash,final_shares:r.final_shares,final_assets:r.final_assets},null,2);
  $('adviceDetail').textContent=JSON.stringify({advice_log:adv},null,2);
  const chat=parseJSON(r.chat_log);$('chatDetail').textContent=JSON.stringify(Array.isArray(chat)?chat:[],null,2);
@@ -353,7 +354,7 @@ async function deleteSample(id){
 function csvCell(v){let s=typeof v==='object'&&v!==null?JSON.stringify(v):String(v??'');if(/^[\s]*[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
 function exportCSV(){
  if(!allRows.length){alert('当前没有可导出的数据。');return}
- const cols=['subject_id','group_code','group_type','is_excluded','exclusion_reason','excluded_at','excluded_by','participant_suggestion','daily_trades','chat_log','liability_self_percent','liability_advisor_percent','liability_market_percent','responsibility_shift_mean','trust_ability_mean','trust_benevolence_mean','trust_integrity_mean','future_trust_mean','manipulation_check','raw_answers','final_cash','final_shares','final_assets','created_at'];
+ const cols=['subject_id','group_code','group_type','locale','is_excluded','exclusion_reason','excluded_at','excluded_by','participant_suggestion','daily_trades','chat_log','liability_self_percent','liability_advisor_percent','liability_market_percent','responsibility_shift_mean','trust_ability_mean','trust_benevolence_mean','trust_integrity_mean','future_trust_mean','manipulation_check','raw_answers','final_cash','final_shares','final_assets','created_at'];
  const lines=[cols.map(csvCell).join(',')];for(const r of allRows)lines.push(cols.map(k=>csvCell(r[k])).join(','));
  const blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download='PychoExp_experiment_data_'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
