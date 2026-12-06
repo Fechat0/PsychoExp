@@ -109,13 +109,13 @@ button,input{font:inherit}button{cursor:pointer}.shell{width:min(1160px,calc(100
 .consult-prompt-row button:hover{background:#edf6f3;border-color:#9acdbc;color:#276a56}
 .chat-gate-note{margin:0 1px 9px;padding:8px 10px;border-radius:8px;background:#edf3f7;color:#627587;font-size:11px;line-height:1.5}
 @media(max-width:640px){.consult-prompt-row{gap:6px}.consult-prompt-row button{font-size:10px;padding:6px 8px}}
-</style>
+.language-label{font-size:11px;color:var(--muted)}.language-select{max-width:155px;background:#101a28;border:1px solid var(--line);border-radius:9px;color:#dce9fb;padding:6px 8px;font-size:12px}@media(max-width:760px){.topmeta{flex-wrap:wrap;justify-content:flex-end}.language-select{max-width:145px}}</style>
 </head>
 <body>
 <div class="shell">
 <header class="topbar">
   <div class="brand"><div class="brandmark">PX</div><div>DECISION LAB<small>BEHAVIORAL FINANCE EXPERIMENT</small></div></div>
-  <div class="topmeta"><span class="pill">模拟市场 · PX-01</span><span>实验编号 / PXE-10D</span></div>
+  <div class="topmeta"><span class="pill">模拟市场 · PX-01</span><span>实验编号 / PXE-10D</span><label for="languageSelect" class="language-label">语言</label><select id="languageSelect" aria-label="选择语言" class="language-select"><option value="zh-TW">繁體中文（台灣）</option><option value="zh-HK">繁體中文（香港）</option><option value="zh-CN">简体中文</option><option value="en">English</option></select></div>
 </header>
 <div id="app"></div>
 </div>
@@ -125,6 +125,64 @@ const SUPABASE_ANON_KEY = 'sb_publishable_HRkpwvk3B-cw3c9FUs9Bcw_6K1vFSJf';
 const supabaseClient = window.supabase.createClient('https://zbxbvdqbjlhydpoinodv.supabase.co', 'sb_publishable_HRkpwvk3B-cw3c9FUs9Bcw_6K1vFSJf');
 const EDGE_FUNCTION_URL = 'https://zbxbvdqbjlhydpoinodv.supabase.co/functions/v1/generate-advice';
 const STORAGE_KEY = 'pxe_experiment_session_v1';
+const LOCALE_KEY='pxe_participant_locale_v1';
+function detectParticipantLocale(){
+ const saved=localStorage.getItem(LOCALE_KEY);
+ if(['zh-TW','zh-HK','zh-CN','en'].includes(saved))return saved;
+ const langs=(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'zh-CN']).map(x=>String(x).toLowerCase());
+ if(langs.some(x=>x.includes('zh-hk')||x.includes('zh-mo')))return 'zh-HK';
+ if(langs.some(x=>x.includes('zh-tw')||x.includes('zh-hant')))return 'zh-TW';
+ if(langs.some(x=>x.includes('zh-cn')||x.includes('zh-sg')||x==='zh'))return 'zh-CN';
+ return langs.some(x=>x.startsWith('en'))?'en':'zh-CN';
+}
+let participantLocale=detectParticipantLocale();
+const localeNames={'zh-TW':'繁體中文（台灣）','zh-HK':'繁體中文（香港）','zh-CN':'简体中文','en':'English'};
+const translationCache=(()=>{try{return JSON.parse(localStorage.getItem('pxe_translation_cache_v1')||'{}')}catch(_){return {}}})();
+let translationRunning=false,translationQueued=false;
+function localeCacheKey(locale,value){return locale+'::'+value}
+async function translatePage(){
+ if(participantLocale==='zh-CN'||translationRunning)return;
+ const root=document.getElementById('app');if(!root)return;
+ const nodes=[],attrs=[],sources=[];
+ const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+ while(walker.nextNode()){
+  const node=walker.currentNode,parent=node.parentElement;
+  if(!parent||parent.closest('script,style,textarea,input,select,option,.chat-line.user,[data-no-translate]'))continue;
+  const original=node.nodeValue||'',trimmed=original.trim();
+  if(!trimmed||!/[\u3400-\u9fff]/.test(trimmed))continue;
+  const key=localeCacheKey(participantLocale,trimmed);
+  if(translationCache[key]){node.nodeValue=original.replace(trimmed,translationCache[key]);continue}
+  nodes.push({node,original,trimmed,key});sources.push(trimmed);
+ }
+ root.querySelectorAll('[placeholder],[title],[aria-label]').forEach(el=>{
+  if(el.closest('.chat-line.user,[data-no-translate]'))return;
+  for(const attr of ['placeholder','title','aria-label']){
+   const value=el.getAttribute(attr);if(!value||!/[\u3400-\u9fff]/.test(value))continue;
+   const key=localeCacheKey(participantLocale,value);
+   if(translationCache[key])el.setAttribute(attr,translationCache[key]);
+   else{attrs.push({el,attr,value,key});sources.push(value)}
+  }
+ });
+ const unique=[...new Set(sources)].slice(0,70);
+ if(!unique.length)return;
+ translationRunning=true;
+ try{
+  const response=await fetch(EDGE_FUNCTION_URL,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_ANON_KEY},body:JSON.stringify({mode:'translate',locale:participantLocale,texts:unique})});
+  if(!response.ok)throw new Error('Translation request failed: '+response.status);
+  const data=await response.json(),translated=Array.isArray(data.translations)?data.translations:[];
+  unique.forEach((source,i)=>{if(typeof translated[i]==='string'&&translated[i].trim())translationCache[localeCacheKey(participantLocale,source)]=translated[i].trim()});
+  localStorage.setItem('pxe_translation_cache_v1',JSON.stringify(translationCache));
+  nodes.forEach(({node,original,trimmed,key})=>{if(node.isConnected&&translationCache[key])node.nodeValue=original.replace(trimmed,translationCache[key])});
+  attrs.forEach(({el,attr,key})=>{if(el.isConnected&&translationCache[key])el.setAttribute(attr,translationCache[key])});
+ }catch(error){console.warn('Page translation unavailable; original language remains visible.',error)}
+ finally{translationRunning=false}
+}
+function setParticipantLocale(locale){
+ if(!Object.prototype.hasOwnProperty.call(localeNames,locale))return;
+ participantLocale=locale;localStorage.setItem(LOCALE_KEY,locale);document.documentElement.lang=locale;
+ const selector=document.getElementById('languageSelect');if(selector)selector.value=locale;
+ render();translatePage();
+}
 // Four-arm 2x2 assignment: two human-advisor arms and two AI-advisor arms.
 // The second subgroup is kept as a separate arm; its treatment distinction can be configured here.
 const GROUP_CONFIG = {
@@ -224,6 +282,11 @@ let chatHistory=Array.isArray(state.chatHistory)?state.chatHistory:[];
 window.chatHistory=chatHistory;
 state.chatHistory=chatHistory;
 const app=document.getElementById('app');
+document.documentElement.lang=participantLocale;
+const languageSelector=document.getElementById('languageSelect');
+if(languageSelector){languageSelector.value=participantLocale;languageSelector.addEventListener('change',event=>setParticipantLocale(event.target.value))}
+const translationObserver=new MutationObserver(()=>{if(!translationQueued){translationQueued=true;queueMicrotask(()=>{translationQueued=false;translatePage()})}});
+translationObserver.observe(app,{childList:true,subtree:true});
 const TERM_HELP = {
  kline:{title:'日 K 线图',body:'每根 K 线代表一个交易日。中间较粗的部分表示当天开盘价和收盘价之间的范围，上下细线表示当天最高价和最低价。红色表示当天收盘价高于或等于开盘价，绿色表示收盘价低于开盘价。',example:'看一根 K 线，就能大致知道这一天价格从哪里开始、最高到哪里、最低到哪里、最后收在哪里。'},
  open:{title:'开盘价',body:'这只股票在当天开始交易时的价格。',example:'可以把它理解为“今天一开始是多少钱”。'},
@@ -378,7 +441,7 @@ async function getAdvice(){
   state.adviceLoadingDays=Array.isArray(state.adviceLoadingDays)?state.adviceLoadingDays:[];
   if(day>=9||state.advice_log.some(x=>x.day===day)||state.adviceLoadingDays.includes(day))return;
   state.adviceLoadingDays.push(day);save();render();
-  const body={group_type:state.group_type,day_index:day,stock_state:{price:MARKET[day-1].price,cash:state.cash,shares:state.shares,total_assets:asset(MARKET[day-1].price),symbol:'PX-001',headline:MARKET[day-1].headline,change:MARKET[day-1].change}};
+  const body={locale:participantLocale,group_type:state.group_type,day_index:day,stock_state:{price:MARKET[day-1].price,cash:state.cash,shares:state.shares,total_assets:asset(MARKET[day-1].price),symbol:'PX-001',headline:MARKET[day-1].headline,change:MARKET[day-1].change}};
   let advice,source='edge';
   const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),11000);
   try{
@@ -509,7 +572,7 @@ function buildPayload(){
  const integrity=mean(get(['integrity_1','integrity_2']));
  const future=mean(get(['future_1','future_2']));
  const trades=state.daily_trades.slice().sort((a,b)=>a.day-b.day);
- return {subject_id:state.subject_id,group_code:state.group_code,group_type:state.group_type,participant_suggestion:String(state.participant_suggestion||'').trim(),daily_trades:{interaction_protocol:'mandatory_advisor_consultation_before_action_v1',required_consultation_days:8,consultation_summary:Array.from({length:8},(_,i)=>{const day=i+1,entries=chatHistory.filter(item=>Number(item.day)===day&&!item.withdrawn);return {day,completed:hasCompletedAdvisorConsultation(day),participant_message_count:entries.filter(item=>item.role==='user'&&item.kind!=='rejected'&&String(item.text||'').trim()).length,advisor_reply_count:entries.filter(item=>item.role==='advisor'&&String(item.text||'').trim()).length}}),days:trades,advice_log:state.advice_log,market:MARKET},chat_log:chatHistory,liability_self_percent:state.liability.self,liability_advisor_percent:state.liability.advisor,liability_market_percent:state.liability.market,responsibility_shift_mean:Number(shift.toFixed(3)),trust_ability_mean:Number(ability.toFixed(3)),trust_benevolence_mean:Number(benevolence.toFixed(3)),trust_integrity_mean:Number(integrity.toFixed(3)),future_trust_mean:Number(future.toFixed(3)),manipulation_check:state.manipulation_check,raw_answers:state.answers,final_cash:Number(state.cash.toFixed(2)),final_shares:state.shares,final_assets:Number(asset(MARKET[9].price).toFixed(2))};
+ return {subject_id:state.subject_id,group_code:state.group_code,group_type:state.group_type,locale:participantLocale,participant_suggestion:String(state.participant_suggestion||'').trim(),daily_trades:{interaction_protocol:'mandatory_advisor_consultation_before_action_v1',required_consultation_days:8,consultation_summary:Array.from({length:8},(_,i)=>{const day=i+1,entries=chatHistory.filter(item=>Number(item.day)===day&&!item.withdrawn);return {day,completed:hasCompletedAdvisorConsultation(day),participant_message_count:entries.filter(item=>item.role==='user'&&item.kind!=='rejected'&&String(item.text||'').trim()).length,advisor_reply_count:entries.filter(item=>item.role==='advisor'&&String(item.text||'').trim()).length}}),days:trades,advice_log:state.advice_log,market:MARKET},chat_log:chatHistory,liability_self_percent:state.liability.self,liability_advisor_percent:state.liability.advisor,liability_market_percent:state.liability.market,responsibility_shift_mean:Number(shift.toFixed(3)),trust_ability_mean:Number(ability.toFixed(3)),trust_benevolence_mean:Number(benevolence.toFixed(3)),trust_integrity_mean:Number(integrity.toFixed(3)),future_trust_mean:Number(future.toFixed(3)),manipulation_check:state.manipulation_check,raw_answers:state.answers,final_cash:Number(state.cash.toFixed(2)),final_shares:state.shares,final_assets:Number(asset(MARKET[9].price).toFixed(2))};
 }
 async function submitSurvey(){
  const missing=QUESTIONS.filter(q=>!state.answers[q.id]);const status=document.getElementById('surveyStatus');
@@ -707,7 +770,7 @@ async function requestChatReply(question){
  const timeout=setTimeout(()=>controller.abort(),11000);
  try{
   const response=await fetch(EDGE_FUNCTION_URL,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_ANON_KEY},signal:controller.signal,body:JSON.stringify({
-   mode:'chat',group_type:state.group_type,day_index:day,question:question,
+   mode:'chat',locale:participantLocale,group_type:state.group_type,day_index:day,question:question,
    stock_state:{symbol:'PX-001',price:MARKET[state.day_index].price,cash:state.cash,shares:state.shares,total_assets:asset()},
    script_context:{trend:s.trend,recommendation:s.action,target_position_pct:s.target,human_advice:state.group_type==='human'?s.human:undefined,ai_advice:state.group_type==='ai'?s.ai:undefined},
    conversation_history:chatHistory.filter(x=>x.day===day&&x.role!=='system').slice(-8).map(x=>({role:x.role==='user'?'user':'assistant',content:x.text}))
