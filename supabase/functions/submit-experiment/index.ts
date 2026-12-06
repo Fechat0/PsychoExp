@@ -98,6 +98,9 @@ function validatePayload(body: unknown): string | null {
   if (typeof body.subject_id !== "string" || body.subject_id.trim().length < 1 || body.subject_id.trim().length > 64) {
     return "subject_id must contain 1 to 64 characters.";
   }
+  if (body.locale !== undefined && !["zh-TW", "zh-HK", "zh-CN", "en"].includes(String(body.locale))) {
+    return "locale must be zh-TW, zh-HK, zh-CN, or en.";
+  }
   if (body.group_type !== "human" && body.group_type !== "ai") {
     return "group_type must be human or ai.";
   }
