@@ -127,18 +127,25 @@ const EDGE_FUNCTION_URL = 'https://zbxbvdqbjlhydpoinodv.supabase.co/functions/v1
 const STORAGE_KEY = 'pxe_experiment_session_v1';
 const LOCALE_KEY='pxe_participant_locale_v1';
 function detectParticipantLocale(){
- const saved=localStorage.getItem(LOCALE_KEY);
+ let saved='';
+ try{saved=localStorage.getItem(LOCALE_KEY)||''}catch(_){}
  if(['zh-TW','zh-HK','zh-CN','en'].includes(saved))return saved;
- const langs=(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'zh-CN']).map(x=>String(x).toLowerCase());
- if(langs.some(x=>x.includes('zh-hk')||x.includes('zh-mo')))return 'zh-HK';
- if(langs.some(x=>x.includes('zh-tw')||x.includes('zh-hant')))return 'zh-TW';
- if(langs.some(x=>x.includes('zh-cn')||x.includes('zh-sg')||x==='zh'))return 'zh-CN';
- return langs.some(x=>x.startsWith('en'))?'en':'zh-CN';
+ const langs=(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'zh-CN']);
+ // Respect the browser's language preference order rather than prioritizing
+ // a locale merely because it appears somewhere later in navigator.languages.
+ for(const raw of langs){
+  const tag=String(raw||'').toLowerCase().replace(/_/g,'-');
+  if(tag==='zh-hk'||tag.startsWith('zh-hk-')||tag==='zh-mo'||tag.startsWith('zh-mo-'))return 'zh-HK';
+  if(tag==='zh-tw'||tag.startsWith('zh-tw-')||tag.includes('zh-hant'))return 'zh-TW';
+  if(tag==='zh'||tag==='zh-cn'||tag.startsWith('zh-cn-')||tag==='zh-sg'||tag.startsWith('zh-sg-'))return 'zh-CN';
+  if(tag==='en'||tag.startsWith('en-'))return 'en';
+ }
+ return 'zh-CN';
 }
 let participantLocale=detectParticipantLocale();
 const localeNames={'zh-TW':'繁體中文（台灣）','zh-HK':'繁體中文（香港）','zh-CN':'简体中文','en':'English'};
-const translationCache=(()=>{try{return JSON.parse(localStorage.getItem('pxe_translation_cache_v2')||'{}')}catch(_){return {}}})();
-let translationRunning=false,translationQueued=false;
+const translationCache=(()=>{try{const value=JSON.parse(localStorage.getItem('pxe_translation_cache_v2')||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?value:{}}catch(_){return {}}})();
+let translationQueued=false;
 function localeCacheKey(locale,value){return locale+'::'+value}
 const FIXED_EN = {
 "BEHAVIORAL DECISION STUDY / 01":"BEHAVIORAL DECISION STUDY / 01",
@@ -421,9 +428,11 @@ function applyHeaderLocale(){
 }
 function setParticipantLocale(locale){
  if(!Object.prototype.hasOwnProperty.call(localeNames,locale))return;
- participantLocale=locale;localStorage.setItem(LOCALE_KEY,locale);document.documentElement.lang=locale;
+ participantLocale=locale;
+ try{localStorage.setItem(LOCALE_KEY,locale)}catch(_){}
+ document.documentElement.lang=locale;
  const selector=document.getElementById('languageSelect');if(selector)selector.value=locale;
- applyHeaderLocale();render();translatePage();
+ applyHeaderLocale();render();
 }
 // Four-arm 2x2 assignment: two human-advisor arms and two AI-advisor arms.
 // The second subgroup is kept as a separate arm; its treatment distinction can be configured here.
@@ -528,7 +537,14 @@ document.documentElement.lang=participantLocale;
 applyHeaderLocale();
 const languageSelector=document.getElementById('languageSelect');
 if(languageSelector){languageSelector.value=participantLocale;languageSelector.addEventListener('change',event=>setParticipantLocale(event.target.value))}
-const translationObserver=new MutationObserver(records=>{for(const record of records){if(record.type==='characterData'&&record.target instanceof Text&&lastAppliedText.get(record.target)!==record.target.nodeValue)originalTextNodes.set(record.target,record.target.nodeValue)}if(!translationQueued){translationQueued=true;queueMicrotask(()=>{translationQueued=false;translatePage()})}});
+const translationObserver=new MutationObserver(records=>{
+ for(const record of records){
+  if(record.type==='characterData'&&record.target instanceof Text&&lastAppliedText.get(record.target)!==record.target.nodeValue){
+   originalTextNodes.set(record.target,record.target.nodeValue);
+  }
+ }
+ scheduleTranslatePage();
+});
 translationObserver.observe(app,{childList:true,subtree:true,characterData:true});
 const TERM_HELP = {
  kline:{title:'日 K 线图',body:'每根 K 线代表一个交易日。中间较粗的部分表示当天开盘价和收盘价之间的范围，上下细线表示当天最高价和最低价。红色表示当天收盘价高于或等于开盘价，绿色表示收盘价低于开盘价。',example:'看一根 K 线，就能大致知道这一天价格从哪里开始、最高到哪里、最低到哪里、最后收在哪里。'},
@@ -626,9 +642,10 @@ function renderBrief(){
 }
 function sparkline(){
  const records=MARKET.slice(0,state.day_index+1);
+ const displayRate=currencyRate();
  const candles=records.map((row,i)=>{
-  const open=i===0?row.price*.992:records[i-1].price*(1+[.0018,-.0032,.0025,-.0045,.0012,.0031,-.0022,.001][i%8]);
-  const close=row.price,spread=Math.max(open,close)*(.006+(i%3)*.0015);
+  const baseOpen=i===0?row.price*.992:records[i-1].price*(1+[.0018,-.0032,.0025,-.0045,.0012,.0031,-.0022,.001][i%8]);
+  const open=baseOpen*displayRate,close=row.price*displayRate,spread=Math.max(open,close)*(.006+(i%3)*.0015);
   return {day:row.day,open,close,high:Math.max(open,close)+spread,low:Math.min(open,close)-spread*(.75+(i%2)*.2),volume:4200000+((i*1370000)%6900000)};
  });
  const W=760,H=250,L=62,R=14,T=15,P=139,V=39,VB=205;
@@ -640,7 +657,7 @@ function sparkline(){
  const maPoints=candles.map((c,i)=>{const window=candles.slice(Math.max(0,i-4),i+1),avg=window.reduce((s,v)=>s+v.close,0)/window.length;return (L+step*(i+.5)).toFixed(1)+','+y(avg).toFixed(1)}).join(' ');
  const labels=candles.map((c,i)=>'<text x="'+(L+step*(i+.5)).toFixed(1)+'" y="242" text-anchor="middle" fill="#8297b1" font-size="10">'+String(c.day).padStart(2,'0')+'</text>').join('');
  const last=candles[candles.length-1];
- return '<div class="market-terminal"><div class="market-chart-toolbar"><strong>PX-001 · 日 K 走势'+termHelpButton('kline')+'</strong><span class="market-chart-legend"><span class="market-legend-item"><i class="market-legend-dot" style="background:#ef5350"></i>上涨</span><span class="market-legend-item"><i class="market-legend-dot" style="background:#26a69a"></i>下跌</span><span class="market-legend-item"><i class="market-legend-dot" style="background:#f4bd62"></i>MA5'+termHelpButton('ma5')+'</span><span class="market-legend-item">VOL 成交量'+termHelpButton('volume')+'</span></span></div><svg class="market-chart-svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="PX-001 模拟日K线与成交量图"><defs><clipPath id="marketPlotClip"><rect x="'+L+'" y="'+T+'" width="'+(W-L-R)+'" height="'+(P+8)+'"/></clipPath></defs>'+grid+'<line x1="'+L+'" y1="'+(VB+2)+'" x2="'+(W-R)+'" y2="'+(VB+2)+'" stroke="#2b3f55"/><g>'+volume+'</g><g clip-path="url(#marketPlotClip)">'+bars+'<polyline points="'+maPoints+'" fill="none" stroke="#f4bd62" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity=".95"/></g>'+labels+'<text x="'+L+'" y="224" fill="#8398b2" font-size="9">VOL</text></svg><div class="market-data-strip"><div class="market-data-cell"><span>开盘价 OPEN'+termHelpButton('open')+'</span><strong>'+last.open.toFixed(2)+'</strong></div><div class="market-data-cell"><span>最高价 HIGH'+termHelpButton('high')+'</span><strong class="positive">'+last.high.toFixed(2)+'</strong></div><div class="market-data-cell"><span>最低价 LOW'+termHelpButton('low')+'</span><strong class="negative">'+last.low.toFixed(2)+'</strong></div><div class="market-data-cell"><span>成交量 VOL'+termHelpButton('volume')+'</span><strong>'+(last.volume/10000).toFixed(0)+' 万</strong></div></div></div>';
+ return '<div class="market-terminal"><div class="market-chart-toolbar"><strong>PX-001 · 日 K 走势（'+currencyCode()+'）'+termHelpButton('kline')+'</strong><span class="market-chart-legend"><span class="market-legend-item"><i class="market-legend-dot" style="background:#ef5350"></i>上涨</span><span class="market-legend-item"><i class="market-legend-dot" style="background:#26a69a"></i>下跌</span><span class="market-legend-item"><i class="market-legend-dot" style="background:#f4bd62"></i>MA5'+termHelpButton('ma5')+'</span><span class="market-legend-item">VOL 成交量'+termHelpButton('volume')+'</span></span></div><svg class="market-chart-svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="PX-001 模拟日K线与成交量图"><defs><clipPath id="marketPlotClip"><rect x="'+L+'" y="'+T+'" width="'+(W-L-R)+'" height="'+(P+8)+'"/></clipPath></defs>'+grid+'<line x1="'+L+'" y1="'+(VB+2)+'" x2="'+(W-R)+'" y2="'+(VB+2)+'" stroke="#2b3f55"/><g>'+volume+'</g><g clip-path="url(#marketPlotClip)">'+bars+'<polyline points="'+maPoints+'" fill="none" stroke="#f4bd62" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity=".95"/></g>'+labels+'<text x="'+L+'" y="224" fill="#8398b2" font-size="9">VOL</text></svg><div class="market-data-strip"><div class="market-data-cell"><span>开盘价 OPEN'+termHelpButton('open')+'</span><strong>'+last.open.toFixed(2)+'</strong></div><div class="market-data-cell"><span>最高价 HIGH'+termHelpButton('high')+'</span><strong class="positive">'+last.high.toFixed(2)+'</strong></div><div class="market-data-cell"><span>最低价 LOW'+termHelpButton('low')+'</span><strong class="negative">'+last.low.toFixed(2)+'</strong></div><div class="market-data-cell"><span>成交量 VOL'+termHelpButton('volume')+'</span><strong>'+(last.volume/10000).toFixed(0)+' 万</strong></div></div></div>';
 }
 function renderAdvice(){
  const d=state.day_index+1,log=state.advice_log.find(x=>x.day===d);
@@ -1124,8 +1141,13 @@ executeTrade=function(type,quantity){
 };
 
 
+function scheduleTranslatePage(){
+ if(translationQueued)return;
+ translationQueued=true;
+ queueMicrotask(()=>{translationQueued=false;translatePage()});
+}
 const renderBeforeLocalization=render;
-render=function(){const result=renderBeforeLocalization();translatePage();return result};
+render=function(){const result=renderBeforeLocalization();scheduleTranslatePage();return result};
 app.innerHTML='<section class="hero"><h1>正在准备参与会话</h1><p>请稍候，马上进入模拟市场。</p></section>';
 admissionPromise.then(()=>{save();render()}).catch(error=>{
  console.error('Participant allocation failed:',error);
