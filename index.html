@@ -362,8 +362,8 @@ async function translatePage(){
   originalTextNodes.set(node,original);nodes.push(node);sources.push(original);
  }
  const attrs=[];
- root.querySelectorAll('[placeholder],[title],[aria-label]').forEach(el=>{
-  for(const attr of ['placeholder','title','aria-label']){
+ root.querySelectorAll('[placeholder],[title],[aria-label],[data-consult-prompt],[alt]').forEach(el=>{
+  for(const attr of ['placeholder','title','aria-label','data-consult-prompt','alt']){
    const current=el.getAttribute(attr);if(!current)continue;
    let record=originalAttributes.get(el);if(!record){record={};originalAttributes.set(el,record)}
    if(!(attr in record))record[attr]=current;
