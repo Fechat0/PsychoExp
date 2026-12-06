@@ -327,16 +327,12 @@ function currencyCode(){
 function currencyRate(){
  return ({'zh-TW':4.45,'zh-HK':1.08,'zh-CN':1,'en':0.14})[participantLocale]||1;
 }
-function money(value){
- const amount=Number(value||0)*currencyRate();
- return currencyCode()+' '+amount.toLocaleString(participantLocale==='en'?'en-US':(participantLocale==='zh-HK'?'zh-HK':participantLocale==='zh-TW'?'zh-TW':'zh-CN'),{minimumFractionDigits:2,maximumFractionDigits:2});
-}
 function localizeCurrencyText(value){
  const rate=currencyRate(),code=currencyCode();
  let out=String(value);
  const convert=(raw)=>{const n=Number(String(raw).replace(/,/g,''));return Number.isFinite(n)?code+' '+(n*rate).toLocaleString(participantLocale==='en'?'en-US':participantLocale,{minimumFractionDigits:2,maximumFractionDigits:2}):raw};
  out=out.replace(/(?:CNY|CN¥|¥)\s*([\d,]+(?:\.\d+)?)/g,(_,n)=>convert(n));
- out=out.replace(/([\d,]+(?:\.\d+)?)\s*(?:元|yuan)\b?/gi,(_,n)=>convert(n));
+ out=out.replace(/([\d,]+(?:\.\d+)?)\s*(?:元|yuan)/gi,(_,n)=>convert(n));
  out=out.replace(/\bCNY\b/g,code);
  return out;
 }
