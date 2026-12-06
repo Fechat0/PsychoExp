@@ -180,11 +180,23 @@ async function translatePage(){
  }catch(error){console.warn('Page translation unavailable; original language remains visible.',error)}
  finally{translationRunning=false}
 }
+function applyHeaderLocale(){
+ const copy={
+  'zh-TW':{market:'模擬市場 · PX-01',id:'實驗編號 / PXE-10D',label:'語言',title:'PX-01｜行為決策實驗'},
+  'zh-HK':{market:'模擬市場 · PX-01',id:'實驗編號 / PXE-10D',label:'語言',title:'PX-01｜行為決策實驗'},
+  'zh-CN':{market:'模拟市场 · PX-01',id:'实验编号 / PXE-10D',label:'语言',title:'PX-01｜行为决策实验'},
+  en:{market:'Simulated Market · PX-01',id:'Experiment ID / PXE-10D',label:'Language',title:'PX-01 | Behavioral Decision Experiment'}
+ }[participantLocale];
+ const meta=document.querySelector('.topmeta');
+ if(meta){const pill=meta.querySelector('.pill'),spans=meta.querySelectorAll('span');if(pill)pill.textContent=copy.market;if(spans[1])spans[1].textContent=copy.id}
+ const label=document.querySelector('.language-label');if(label)label.textContent=copy.label;
+ document.title=copy.title;
+}
 function setParticipantLocale(locale){
  if(!Object.prototype.hasOwnProperty.call(localeNames,locale))return;
  participantLocale=locale;localStorage.setItem(LOCALE_KEY,locale);document.documentElement.lang=locale;
  const selector=document.getElementById('languageSelect');if(selector)selector.value=locale;
- render();translatePage();
+ applyHeaderLocale();render();translatePage();
 }
 // Four-arm 2x2 assignment: two human-advisor arms and two AI-advisor arms.
 // The second subgroup is kept as a separate arm; its treatment distinction can be configured here.
@@ -286,6 +298,7 @@ window.chatHistory=chatHistory;
 state.chatHistory=chatHistory;
 const app=document.getElementById('app');
 document.documentElement.lang=participantLocale;
+applyHeaderLocale();
 const languageSelector=document.getElementById('languageSelect');
 if(languageSelector){languageSelector.value=participantLocale;languageSelector.addEventListener('change',event=>setParticipantLocale(event.target.value))}
 const translationObserver=new MutationObserver(()=>{if(!translationQueued){translationQueued=true;queueMicrotask(()=>{translationQueued=false;translatePage()})}});
