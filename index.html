@@ -137,7 +137,7 @@ function detectParticipantLocale(){
 }
 let participantLocale=detectParticipantLocale();
 const localeNames={'zh-TW':'繁體中文（台灣）','zh-HK':'繁體中文（香港）','zh-CN':'简体中文','en':'English'};
-const translationCache=(()=>{try{return JSON.parse(localStorage.getItem('pxe_translation_cache_v1')||'{}')}catch(_){return {}}})();
+const translationCache=(()=>{try{return JSON.parse(localStorage.getItem('pxe_translation_cache_v2')||'{}')}catch(_){return {}}})();
 let translationRunning=false,translationQueued=false;
 function localeCacheKey(locale,value){return locale+'::'+value}
 const FIXED_EN = {
@@ -392,7 +392,7 @@ async function translatePage(){
     const index=pendingIndexes[j];translated[index]=value;
     translationCache[localeCacheKey(locale,all[index])]=value;
    });
-   try{localStorage.setItem('pxe_translation_cache_v1',JSON.stringify(translationCache))}catch(_){}
+   try{localStorage.setItem('pxe_translation_cache_v2',JSON.stringify(translationCache))}catch(_){}
   }
  }catch(error){
   console.warn('Participant text localization fallback:',error);
