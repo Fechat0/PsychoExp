@@ -163,14 +163,17 @@ async function translatePage(){
    else{attrs.push({el,attr,value,key});sources.push(value)}
   }
  });
- const unique=[...new Set(sources)].slice(0,70);
+ const unique=[...new Set(sources)];
  if(!unique.length)return;
  translationRunning=true;
  try{
-  const response=await fetch(EDGE_FUNCTION_URL,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_ANON_KEY},body:JSON.stringify({mode:'translate',locale:participantLocale,texts:unique})});
-  if(!response.ok)throw new Error('Translation request failed: '+response.status);
-  const data=await response.json(),translated=Array.isArray(data.translations)?data.translations:[];
-  unique.forEach((source,i)=>{if(typeof translated[i]==='string'&&translated[i].trim())translationCache[localeCacheKey(participantLocale,source)]=translated[i].trim()});
+  for(let offset=0;offset<unique.length;offset+=70){
+   const batch=unique.slice(offset,offset+70);
+   const response=await fetch(EDGE_FUNCTION_URL,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_ANON_KEY},body:JSON.stringify({mode:'translate',locale:participantLocale,texts:batch})});
+   if(!response.ok)throw new Error('Translation request failed: '+response.status);
+   const data=await response.json(),translated=Array.isArray(data.translations)?data.translations:[];
+   batch.forEach((source,i)=>{if(typeof translated[i]==='string'&&translated[i].trim())translationCache[localeCacheKey(participantLocale,source)]=translated[i].trim()});
+  }
   localStorage.setItem('pxe_translation_cache_v1',JSON.stringify(translationCache));
   nodes.forEach(({node,original,trimmed,key})=>{if(node.isConnected&&translationCache[key])node.nodeValue=original.replace(trimmed,translationCache[key])});
   attrs.forEach(({el,attr,key})=>{if(el.isConnected&&translationCache[key])el.setAttribute(attr,translationCache[key])});
