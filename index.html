@@ -538,12 +538,18 @@ applyHeaderLocale();
 const languageSelector=document.getElementById('languageSelect');
 if(languageSelector){languageSelector.value=participantLocale;languageSelector.addEventListener('change',event=>setParticipantLocale(event.target.value))}
 const translationObserver=new MutationObserver(records=>{
+ let needsTranslation=false;
  for(const record of records){
-  if(record.type==='characterData'&&record.target instanceof Text&&lastAppliedText.get(record.target)!==record.target.nodeValue){
-   originalTextNodes.set(record.target,record.target.nodeValue);
+  if(record.type==='characterData'&&record.target instanceof Text){
+   if(lastAppliedText.get(record.target)!==record.target.nodeValue){
+    originalTextNodes.set(record.target,record.target.nodeValue);
+    needsTranslation=true;
+   }
+  }else if(record.type==='childList'&&(record.addedNodes.length||record.removedNodes.length)){
+   needsTranslation=true;
   }
  }
- scheduleTranslatePage();
+ if(needsTranslation)scheduleTranslatePage();
 });
 translationObserver.observe(app,{childList:true,subtree:true,characterData:true});
 const TERM_HELP = {
@@ -1146,8 +1152,9 @@ function scheduleTranslatePage(){
  translationQueued=true;
  queueMicrotask(()=>{translationQueued=false;translatePage()});
 }
-const renderBeforeLocalization=render;
-render=function(){const result=renderBeforeLocalization();scheduleTranslatePage();return result};
+// Rendering replaces the participant view and is observed below. Keeping one
+// observer path prevents a render + observer callback from sending duplicate
+// translation batches to the LLM service.
 app.innerHTML='<section class="hero"><h1>正在准备参与会话</h1><p>请稍候，马上进入模拟市场。</p></section>';
 admissionPromise.then(()=>{save();render()}).catch(error=>{
  console.error('Participant allocation failed:',error);
