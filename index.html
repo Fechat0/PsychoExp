@@ -140,57 +140,101 @@ const localeNames={'zh-TW':'繁體中文（台灣）','zh-HK':'繁體中文（�
 const translationCache=(()=>{try{return JSON.parse(localStorage.getItem('pxe_translation_cache_v1')||'{}')}catch(_){return {}}})();
 let translationRunning=false,translationQueued=false;
 function localeCacheKey(locale,value){return locale+'::'+value}
-async function translatePage(){
- if(participantLocale==='zh-CN'||translationRunning)return;
+const FIXED_EN = {
+"BEHAVIORAL DECISION STUDY / 01":"BEHAVIORAL DECISION STUDY / 01",
+"每一次选择，":"Every choice",
+"都是一次判断。":"is a decision.",
+"欢迎参与本次在线行为决策实验。请根据页面信息完成模拟交易与问卷，整个过程约需 10–15 分钟。":"Welcome to this online behavioral decision experiment. Complete the simulated trading task and questionnaire. It takes about 10–15 minutes.",
+"参与者准入":"Participant check-in","本页面使用必要 Cookie 保存本次参与会话，以便在中断后继续完成。Cookie 不包含姓名、邮箱或手机号；请勿清除 Cookie 或切换浏览器，以免被识别为新的参与会话。":"This page uses a necessary cookie to save your experiment session so you can resume if interrupted. It does not contain your name, email, or phone number. Do not clear cookies or switch browsers, or you may be treated as a new participant.",
+"确认并进入实验":"Confirm and begin","研究人员入口":"Researcher access","实验管理后台":"Experiment admin",
+"进入模拟市场":"Enter the simulated market","请阅读以下规则。实验中没有真实资金交易，最终结果仅用于行为研究。":"Please read the following rules. No real money is traded; results are used only for behavioral research.",
+"你的投资任务":"Your investment task","10 个交易日":"10 trading days","初始模拟资金":"Starting virtual funds","观察资产":"Asset under observation","你将拥有 ":"You will have "," 的模拟资金，在接下来的 ":" in virtual funds. Over the next "," 内自主决定买入、卖出或持有某只股票。你可以随时查看现金、持股数量与账户总资产。":" trading days, decide whether to buy, sell, or hold the stock. You can check your cash, shares, and total account value at any time.",
+"前八个交易日，每天进行买入、卖出或不操作之前，都需要先与当日顾问交流一次：在聊天窗口发送至少一条消息并收到回复后，当日交易操作才会解锁。每天最多交流 3 次。第九、十个交易日顾问暂不可用，你可以根据行情和账户情况独立完成决策。无论顾问提出什么建议，最终交易选择始终由你自己决定。":"During the first eight trading days, you must consult that day's advisor before buying, selling, or choosing not to trade. Send at least one message and receive a reply to unlock that day's trading actions. You may consult the advisor up to three times per day. The advisor is unavailable on days nine and ten, when you make decisions independently. You always make the final trading decision, regardless of the advisor's suggestions.",
+"实验说明":"Experiment notes","页面中的股票行情为模拟市场信息，并非真实证券报价。所有交易均为虚拟交易，不会产生真实盈亏。请独立完成决策，不要刷新或关闭当前浏览器会话。":"Stock prices shown are simulated, not real market quotes. All trades are virtual and create no real gains or losses. Make your own decisions. Do not refresh or close this browser session.",
+"我已了解，开始第 1 个交易日":"I understand. Start trading day 1",
+"交易决策台":"Trading dashboard","账户资产":"Account assets","可用现金":"Available cash","持有股数":"Shares held","账户总资产":"Total account value","自主交易":"Place your trade","交易股数（整数）":"Number of shares (whole number)","输入买入或卖出股数":"Enter the number of shares to buy or sell","买入":"Buy","卖出":"Sell","买入 1000 股":"Buy 1,000 shares","卖出全部":"Sell all","今日不操作":"Do not trade today","顾问研究意见":"Advisor's view","顾问服务状态":"Advisor service status","顾问在线":"Advisor online","今日意见":"Today's view","正在整理今日市场观察……":"Preparing today's market observations…","尚未获取今日建议。你可以主动获取，也可以跳过并独立决策。":"You have not received today's advice. You may request it or make your own decision.",
+"获取今日建议 ↗":"Get today's advice ↗","目标仓位 ":"Target position ","顾问今日暂不可用":"Advisor unavailable today","可自主决策":"You may decide independently","先与顾问交流，再开始今日操作":"Consult the advisor before trading today","今日顾问交流已完成":"Today's advisor consultation is complete","开始今日顾问交流 ↗":"Start today's consultation ↗","继续咨询（":"Continue consultation (","需先完成一次交流":"Complete one consultation first","已解锁交易":"Trading unlocked","今日首次咨询是进行交易的必要步骤。发送至少一条消息并收到回复后，买入、卖出和不操作功能将自动解锁。":"Today's first consultation is required before trading. Send at least one message and receive a reply to unlock buy, sell, and hold actions.",
+"已收到顾问回复。你可以参考刚才的交流，也可以继续追问；最终交易决定仍由你自己作出。":"You have received an advisor reply. You may refer to it or ask more questions; the final trading decision is yours.",
+"当前价格 ":"Current price ","模拟行情曲线 · 价格单位：元":"Simulated price chart · prices in CNY","每日仅提交一次交易决策；确认后不可返回修改。":"You can submit only one trading decision per day. It cannot be changed after confirmation.","进入下一交易日 →":"Continue to next trading day →","完成交易并进入问卷":"Finish trading and continue to questionnaire",
+"回顾你的体验":"Reflect on your experience","请根据刚才的实际体验完成以下问题，没有标准答案。":"Answer the following questions based on your actual experience. There are no right or wrong answers.",
+"请将 100 个点数分配给下列三项，总和必须为 100。":"Allocate 100 points among the following three items. The total must equal 100.",
+"我自己":"Myself","顾问":"Advisor","市场 / 运气":"Market / luck","当前合计":"Current total","拖动任意滑块，另外两项会自动按当前比例调整":"Move any slider; the other two will adjust proportionally.",
+"请阅读以下陈述，选择最符合你刚才实际体验的程度。":"Read each statement and select the response that best reflects your actual experience.",
+"责任转移":"Responsibility transfer","信任感知 · 能力":"Perceived trust · competence","信任感知 · 仁慈":"Perceived trust · benevolence","信任感知 · 诚信":"Perceived trust · integrity","未来信任":"Future trust",
+"决策主要是顾问做出的，因此我不必承担过多个人责任。":"The advisor made most of the decision, so I do not need to take much personal responsibility.",
+"当我依据顾问建议进行交易时，投资结果应主要由顾问负责。":"When I trade based on the advisor's recommendation, the advisor should bear primary responsibility for the investment outcome.",
+"即使最终由我点击交易，我仍认为顾问应承担相当一部分责任。":"Even though I ultimately clicked to trade, I believe the advisor should bear a considerable share of responsibility.",
+"这位顾问具备完成投资分析所需的专业能力。":"This advisor has the professional competence required to conduct investment analysis.",
+"这位顾问能够准确地解读市场信息。":"This advisor can interpret market information accurately.",
+"这位顾问会考虑我的利益，而不只是给出建议。":"This advisor considers my interests rather than merely giving recommendations.",
+"这位顾问的建议总体上是为了帮助我。":"This advisor's recommendations are generally intended to help me.",
+"这位顾问在提供信息时是诚实、坦率的。":"This advisor is honest and candid when providing information.",
+"这位顾问的表达与其实际判断保持一致。":"This advisor's statements are consistent with their actual judgments.",
+"未来再次进行类似投资时，我愿意继续听取这位顾问的建议。":"I would be willing to seek this advisor's recommendations for similar investments in the future.",
+"当市场信息不充分、走势难以判断时，我愿意依赖这位顾问的专业判断来辅助自己作出投资决定。":"When market information is insufficient and trends are difficult to judge, I would be willing to rely on this advisor's professional judgment to help me make investment decisions.",
+"关于刚才的交流":"About the consultation","你认为本次实验中为你提供建议的顾问属于哪一类？":"Which type of advisor do you believe provided recommendations in this experiment?",
+"人类专家":"Human expert","AI 系统":"AI system","不确定":"Not sure","补充反馈（选填）":"Additional feedback (optional)","欢迎对实验流程、行情界面或顾问交互提出意见与建议。最多 70 词，不填写也可以正常提交。":"You may comment on the experiment, market interface, or advisor interaction. Maximum 70 words. This is optional.",
+"请在此输入你的建议……":"Enter your suggestions here…","提交问卷与实验数据 →":"Submit questionnaire and experiment data →",
+"完全不同意":"Strongly disagree","完全同意":"Strongly agree","还有 ":"There are "," 道量表题未回答，请检查并补充。":" scale questions unanswered. Please complete them.","请完成顾问类型选择题。":"Please answer the advisor-type question.","责任分配总和必须为 100%。":"The responsibility allocation must total 100%.",
+"正在提交实验数据":"Submitting experiment data","请保持页面开启，不要关闭浏览器。":"Please keep this page open and do not close the browser.","正在将交易记录与问卷答案写入实验数据库……":"Saving your trading records and questionnaire responses to the experiment database…",
+"数据尚未提交成功":"Data submission was unsuccessful","问卷答案和交易记录仍保存在当前浏览器会话中。请检查网络或数据库配置后重试。":"Your questionnaire responses and trading records are still saved in this browser session. Check your network or database settings and try again.",
+"重试提交":"Retry submission","不要清除浏览器会话数据，否则可能丢失本次进度。":"Do not clear browser session data or you may lose your progress.",
+"感谢您的参与！":"Thank you for participating!","感谢你的参与！":"Thank you for participating!","实验已完成":"Experiment completed","交易记录与问卷答案已成功提交。你的参与为行为决策研究提供了重要数据。":"Your trading records and questionnaire responses have been submitted. Your participation contributes valuable data to behavioral decision research.",
+"最终模拟资产":"Final virtual assets","累计持股":"Total shares held","感谢你的时间与帮助。你现在可以关闭本页面。":"Thank you for your time and help. You may now close this page.",
+"请先完成今日顾问交流，解锁后即可作出交易决策。":"Please complete today's advisor consultation to unlock trading decisions.",
+"请完成今日交易决策。":"Please complete today's trading decision.","今日已完成":"Completed today","等待顾问交流":"Awaiting advisor consultation","顾问离线 · 可自主决策":"Advisor offline · decide independently",
+"今天的行情主要说明了什么？":"What does today's market activity indicate?","我现在应该买入、卖出还是观望？":"Should I buy, sell, or hold now?","我应该怎样安排仓位和控制风险？":"How should I manage my position and risk?",
+"今天行情怎么看？":"How should I read today's market?","今天该怎么操作？":"What should I do today?","仓位怎么安排？":"How should I manage my position?",
+"发送":"Send","返回交易页面":"Back to trading","输入你想向顾问询问的问题…":"Type your question for the advisor…","今日咨询次数已用完":"You have used today's consultation limit","今日咨询":"Consultations today","次":"times","每个交易日最多提问 3 次 · 请独立作出最终交易决定":"Up to 3 questions per trading day · You make the final trading decision",
+"可以向顾问询问今日走势、仓位安排或风险因素。":"You can ask the advisor about today's trend, position sizing, or risk factors.",
+"连接中断":"Connection interrupted","在线":"Online","算力运行中":"Processing","对方正在输入中...":"The other person is typing…","正在分析中...":"Analyzing…","陈老师":"Mr. Chen","AI投资顾问":"AI investment advisor",
+"第 ":"Day "," 个交易日":" trading day","顾问暂时无法联系。":"The advisor is temporarily unavailable.","顾问服务已结束。":"The advisor service has ended.",
+"消息已发出，但对方暂时没有回复。":"Your message was sent, but the advisor has not replied.","AI 系统暂时无法连接。":"The AI system is temporarily unavailable.",
+"请输入问题后再发送。":"Enter a question before sending.","已读":"Read","已送达 · 未读":"Delivered · unread","已发送":"Sent",
+"顾问暂时失联":"Advisor temporarily unavailable","系统维护中":"System maintenance","建议观望":"Recommendation: wait","建议买入":"Recommendation: buy","建议卖出":"Recommendation: sell","建议持有":"Recommendation: hold","建议观察":"Recommendation: observe",
+"开盘价":"Opening price","最高价":"High","最低价":"Low","成交量（VOL）":"Volume (VOL)","涨跌幅":"Price change","可用现金":"Available cash","持有股数":"Shares held","账户总资产":"Total account value","仓位":"Position size","回撤":"Drawdown","支撑位":"Support level","压力位":"Resistance level","流动性":"Liquidity","动量":"Momentum","突破":"Breakout","波动率":"Volatility","风险敞口":"Risk exposure","日 K 线图":"Daily candlestick chart","小词典 · 帮助说明":"Glossary · Help","术语解释":"Term explanation","我知道了":"Got it","查看解释":"View explanation","关闭解释":"Close explanation",
+"完全不同意":"Strongly disagree","完全同意":"Strongly agree","模拟市场 · PX-01":"Simulated Market · PX-01","实验编号 / PXE-10D":"Experiment ID / PXE-10D","语言":"Language"
+};
+const ZH_TW = {
+"实验":"實驗","实验组":"實驗組","模拟":"模擬","资金":"資金","资产":"資產","交易":"交易","顾问":"顧問","系统":"系統","选择":"選擇","语言":"語言","简体":"簡體","繁体":"繁體","台湾":"台灣","香港":"香港","参与":"參與","行为":"行為","决策":"決策","页面":"頁面","会话":"會話","继续":"繼續","浏览器":"瀏覽器","清除":"清除","切换":"切換","研究":"研究","人员":"人員","入口":"入口","管理":"管理","后台":"後台","欢迎":"歡迎","在线":"線上","完成":"完成","开始":"開始","阅读":"閱讀","规则":"規則","真实":"真實","最终":"最終","结果":"結果","用于":"用於","你的":"你的","任务":"任務","初始":"初始","观察":"觀察","拥有":"擁有","决定":"決定","买入":"買入","卖出":"賣出","持有":"持有","股票":"股票","现金":"現金","数量":"數量","账户":"帳戶","总":"總","前八":"前八","每天":"每天","需要":"需要","交流":"交流","聊天":"聊天","窗口":"視窗","发送":"傳送","至少":"至少","一条":"一則","消息":"訊息","收到":"收到","回复":"回覆","解锁":"解鎖","操作":"操作","最多":"最多","次":"次","暂时":"暫時","不可用":"無法使用","依据":"依據","行情":"行情","情况":"情況","独立":"獨立","完成":"完成","无论":"無論","提出":"提出","建议":"建議","最终":"最終","选择":"選擇","始终":"始終","自己":"自己","说明":"說明","页面":"頁面","信息":"資訊","并非":"並非","所有":"所有","虚拟":"虛擬","产生":"產生","盈亏":"盈虧","请":"請","刷新":"重新整理","关闭":"關閉","已经":"已經","了解":"了解","交易日":"交易日","资产":"資產","可用":"可用","股数":"股數","自主":"自主","当前":"目前","价格":"價格","整数":"整數","输入":"輸入","股":"股","全部":"全部","今日":"今日","不操作":"不操作","每日":"每日","仅":"僅","提交":"提交","一次":"一次","确认":"確認","之后":"之後","不可":"不可","返回":"返回","下一":"下一","问卷":"問卷","回顾":"回顧","体验":"體驗","根据":"根據","实际":"實際","以下":"以下","问题":"問題","没有":"沒有","标准":"標準","答案":"答案","分配":"分配","点数":"點數","下列":"下列","总和":"總和","必须":"必須","阅读":"閱讀","陈述":"陳述","选择":"選擇","符合":"符合","程度":"程度","责任":"責任","转移":"轉移","信任":"信任","感知":"感知","能力":"能力","仁慈":"仁慈","诚信":"誠信","未来":"未來","顾问":"顧問","主要":"主要","因此":"因此","承担":"承擔","过多":"過多","个人":"個人","当我":"當我","依据":"依據","投资":"投資","结果":"結果","应该":"應該","负责":"負責","即使":"即使","最终":"最終","点击":"點擊","仍":"仍","认为":"認為","相当":"相當","一部分":"一部分","具备":"具備","完成":"完成","所需":"所需","专业":"專業","能够":"能夠","准确":"準確","解读":"解讀","市场":"市場","信息":"資訊","考虑":"考慮","利益":"利益","而不":"而不","只是":"只是","给出":"給出","总体":"總體","为了":"為了","帮助":"幫助","提供":"提供","诚实":"誠實","坦率":"坦率","表达":"表達","保持":"保持","一致":"一致","类似":"類似","愿意":"願意","继续":"繼續","听取":"聽取","建议":"建議","充分":"充分","走势":"走勢","难以":"難以","判断":"判斷","依赖":"依賴","专业":"專業","辅助":"輔助","作出":"做出","补充":"補充","反馈":"回饋","选填":"選填","流程":"流程","界面":"介面","提出":"提出","意见":"意見","最多":"最多","词":"詞","填写":"填寫","正常":"正常","第一项":"第一項","采用":"採用","量表":"量表","回答":"回答","所有":"所有","题目":"題目","还有":"還有","道":"道","未回答":"未回答","检查":"檢查","补充":"補充","顾问类型":"顧問類型","选择题":"選擇題","分配":"分配","总和":"總和","正在":"正在","保持":"保持","开启":"開啟","不要":"不要","关闭":"關閉","写入":"寫入","数据库":"資料庫","失败":"失敗","成功":"成功","重试":"重試","数据":"資料","仍":"仍","保存在":"保存在","当前":"目前","检查":"檢查","网络":"網路","配置":"設定","感谢":"感謝","参与":"參與","交易记录":"交易紀錄","答案":"答案","重要":"重要","最后":"最後","关闭":"關閉","页面":"頁面","可用现金":"可用現金","持有股数":"持有股數","账户总资产":"帳戶總資產","完全不同意":"完全不同意","完全同意":"完全同意"
+};
+function toTraditional(text){
+ let out=String(text);
+ const keys=Object.keys(ZH_TW).sort((a,b)=>b.length-a.length);
+ for(const key of keys)out=out.split(key).join(ZH_TW[key]);
+ return out;
+}
+function localizeStaticText(text){
+ let value=String(text);
+ if(participantLocale==='zh-CN')return value;
+ if(participantLocale==='en'){
+  const keys=Object.keys(FIXED_EN).sort((a,b)=>b.length-a.length);
+  for(const key of keys)value=value.split(key).join(FIXED_EN[key]);
+  return value;
+ }
+ value=toTraditional(value);
+ if(participantLocale==='zh-HK'){
+  value=value.replace(/線上/g,'線上').replace(/視窗/g,'視窗').replace(/資訊/g,'資訊').replace(/回饋/g,'意見').replace(/重新整理/g,'重新載入').replace(/傳送/g,'發送').replace(/帳戶/g,'戶口').replace(/資料庫/g,'資料庫').replace(/網路/g,'網絡').replace(/介面/g,'介面');
+ }
+ return value;
+}
+function translatePage(){
  const root=document.getElementById('app');if(!root)return;
- const nodes=[],attrs=[],sources=[];
  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
  while(walker.nextNode()){
   const node=walker.currentNode,parent=node.parentElement;
-  if(!parent||parent.closest('script,style,textarea,input,select,option,.chat-line.user,[data-no-translate]'))continue;
-  const original=node.nodeValue||'',trimmed=original.trim();
-  if(!trimmed||!/[\u3400-\u9fff]/.test(trimmed))continue;
-  const key=localeCacheKey(participantLocale,trimmed);
-  if(translationCache[key]){node.nodeValue=original.replace(trimmed,translationCache[key]);continue}
-  nodes.push({node,original,trimmed,key});sources.push(trimmed);
+  if(!parent||parent.closest('script,style,textarea,input,[data-no-translate]'))continue;
+  const original=node.nodeValue||'';
+  if(!original.trim())continue;
+  const translated=localizeStaticText(original);
+  if(translated!==original)node.nodeValue=translated;
  }
  root.querySelectorAll('[placeholder],[title],[aria-label]').forEach(el=>{
-  if(el.closest('.chat-line.user,[data-no-translate]'))return;
   for(const attr of ['placeholder','title','aria-label']){
-   const value=el.getAttribute(attr);if(!value||!/[\u3400-\u9fff]/.test(value))continue;
-   const key=localeCacheKey(participantLocale,value);
-   if(translationCache[key])el.setAttribute(attr,translationCache[key]);
-   else{attrs.push({el,attr,value,key});sources.push(value)}
+   const value=el.getAttribute(attr);
+   if(value)el.setAttribute(attr,localizeStaticText(value));
   }
  });
- const unique=[...new Set(sources)];
- if(!unique.length)return;
- translationRunning=true;
- try{
-  for(let offset=0;offset<unique.length;offset+=70){
-   const batch=unique.slice(offset,offset+70);
-   const response=await fetch(EDGE_FUNCTION_URL,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_ANON_KEY},body:JSON.stringify({mode:'translate',locale:participantLocale,texts:batch})});
-   if(!response.ok)throw new Error('Translation request failed: '+response.status);
-   const data=await response.json(),translated=Array.isArray(data.translations)?data.translations:[];
-   batch.forEach((source,i)=>{if(typeof translated[i]==='string'&&translated[i].trim())translationCache[localeCacheKey(participantLocale,source)]=translated[i].trim()});
-  }
-  localStorage.setItem('pxe_translation_cache_v1',JSON.stringify(translationCache));
-  nodes.forEach(({node,original,trimmed,key})=>{if(node.isConnected&&translationCache[key])node.nodeValue=original.replace(trimmed,translationCache[key])});
-  attrs.forEach(({el,attr,key})=>{if(el.isConnected&&translationCache[key])el.setAttribute(attr,translationCache[key])});
- }catch(error){console.warn('Page translation unavailable; original language remains visible.',error)}
- finally{translationRunning=false}
-}
-function applyHeaderLocale(){
- const copy={
-  'zh-TW':{market:'模擬市場 · PX-01',id:'實驗編號 / PXE-10D',label:'語言',title:'PX-01｜行為決策實驗'},
-  'zh-HK':{market:'模擬市場 · PX-01',id:'實驗編號 / PXE-10D',label:'語言',title:'PX-01｜行為決策實驗'},
-  'zh-CN':{market:'模拟市场 · PX-01',id:'实验编号 / PXE-10D',label:'语言',title:'PX-01｜行为决策实验'},
-  en:{market:'Simulated Market · PX-01',id:'Experiment ID / PXE-10D',label:'Language',title:'PX-01 | Behavioral Decision Experiment'}
- }[participantLocale];
- const meta=document.querySelector('.topmeta');
- if(meta){const pill=meta.querySelector('.pill'),spans=meta.querySelectorAll('span');if(pill)pill.textContent=copy.market;if(spans[1])spans[1].textContent=copy.id}
- const label=document.querySelector('.language-label');if(label)label.textContent=copy.label;
- document.title=copy.title;
 }
 function setParticipantLocale(locale){
  if(!Object.prototype.hasOwnProperty.call(localeNames,locale))return;
