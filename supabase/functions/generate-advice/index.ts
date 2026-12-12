@@ -290,7 +290,7 @@ async function polishRationaleOnly(apiKey:string,group:GroupType,day:number,fixe
     model:"deepseek-flash",thinking:{type:"disabled"},temperature:0,max_tokens:220,
     messages:[
      {role:"system",content:profile.rationale},
-     {role:"user",content:profile.context.day+day+". "+profile.humanStyle+" "+profile.context.observation+fixedText}
+     {role:"user",content:profile.context.day+day+". "+(group==="human"?profile.humanStyle:profile.aiStyle)+" "+profile.context.observation+fixedText}
     ]
    })
   });
@@ -614,7 +614,7 @@ Deno.serve(async (request: Request) => {
 
     const entry = SCRIPT[day - 1];
     let adviceText = localizedFallbackRationale(group, day, locale, (body?.stock_state && typeof body.stock_state === "object") ? body.stock_state as Record<string, unknown> : {});
-    let source = "script";
+    let source = "localized-fallback";
     const apiKey = await resolveLLMApiKey();
     if (apiKey) {
       const fixedSource = group === "human" ? entry.human : entry.ai;
