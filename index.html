@@ -393,7 +393,7 @@ async function translateRemote(locale,texts){
 }
 async function translatePage(){
  const root=document.getElementById('app');if(!root)return;
- const run=++localizationRun,locale=participantLocale;
+ const run=localizationRun,locale=participantLocale;
  const nodes=[],sources=[];
  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
  while(walker.nextNode()){
@@ -488,6 +488,7 @@ function applyHeaderLocale(){
 function setParticipantLocale(locale){
  if(!Object.prototype.hasOwnProperty.call(localeNames,locale))return;
  participantLocale=locale;
+ localizationRun++;
  try{localStorage.setItem(LOCALE_KEY,locale)}catch(_){}
  document.documentElement.lang=locale;
  const selector=document.getElementById('languageSelect');if(selector)selector.value=locale;
