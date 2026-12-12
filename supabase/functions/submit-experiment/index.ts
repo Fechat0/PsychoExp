@@ -98,9 +98,32 @@ function validatePayload(body: unknown): string | null {
   if (typeof body.subject_id !== "string" || body.subject_id.trim().length < 1 || body.subject_id.trim().length > 64) {
     return "subject_id must contain 1 to 64 characters.";
   }
-  if (body.locale !== undefined && !["zh-TW", "zh-HK", "zh-CN", "en"].includes(String(body.locale))) {
+
+  const allowedLocales = ["zh-TW", "zh-HK", "zh-CN", "en"];
+  const locale = body.locale === undefined ? "zh-CN" : body.locale;
+  if (typeof locale !== "string" || !allowedLocales.includes(locale)) {
     return "locale must be zh-TW, zh-HK, zh-CN, or en.";
   }
+  body.locale = locale;
+
+  const participationNumber = body.participation_number === undefined ? 1 : body.participation_number;
+  if (participationNumber !== 1 && participationNumber !== 2) {
+    return "participation_number must be 1 or 2.";
+  }
+  const baseSubjectId = body.base_subject_id === undefined
+    ? (participationNumber === 1 ? body.subject_id.trim() : "")
+    : body.base_subject_id;
+  if (typeof baseSubjectId !== "string" || !baseSubjectId.trim() || baseSubjectId.trim().length > 61) {
+    return "base_subject_id must contain 1 to 61 characters.";
+  }
+  const normalizedBaseId = baseSubjectId.trim();
+  const expectedSubjectId = participationNumber === 1 ? normalizedBaseId : normalizedBaseId + "-2";
+  if (body.subject_id.trim() !== expectedSubjectId) {
+    return "subject_id does not match base_subject_id and participation_number.";
+  }
+  body.subject_id = body.subject_id.trim();
+  body.base_subject_id = normalizedBaseId;
+  body.participation_number = participationNumber;
   if (body.group_type !== "human" && body.group_type !== "ai") {
     return "group_type must be human or ai.";
   }
@@ -165,6 +188,152 @@ function validatePayload(body: unknown): string | null {
   return null;
 }
 
+async function verifyRepeatParticipationPair(
+  projectUrl: string,
+  serverKey: ServerKey,
+  body: Record<string, unknown>,
+): Promise<string | null> {
+  if (body.participation_number !== 2) return null;
+
+  const baseId = String(body.base_subject_id ?? "");
+  const headers: Record<string, string> = {
+    "apikey": serverKey.value,
+    "Cache-Control": "no-store",
+  };
+  if (serverKey.isJwt) headers["Authorization"] = "Bearer " + serverKey.value;
+
+  const url = new URL(projectUrl + "/rest/v1/experiment_data");
+  url.searchParams.set("select", "subject_id,base_subject_id,participation_number,group_code,group_type");
+  url.searchParams.set("subject_id", "eq." + baseId);
+  url.searchParams.set("participation_number", "eq.1");
+  url.searchParams.set("limit", "1");
+
+  try {
+    const response = await fetch(url.toString(), { method: "GET", headers });
+    if (!response.ok) {
+      console.error("Repeat participation verification failed:", response.status, (await response.text()).slice(0, 500));
+      return "Unable to verify the first participation. Please retry later.";
+    }
+    const rows = await response.json();
+    if (!Array.isArray(rows) || rows.length !== 1) {
+      return "The first participation must be successfully submitted before a second participation.";
+    }
+    const first = rows[0];
+    if (first.subject_id !== baseId || first.base_subject_id !== baseId || Number(first.participation_number) !== 1) {
+      return "The first participation record is inconsistent.";
+    }
+    if (first.group_type === body.group_type) {
+      return "The second participation must use the opposite advisor type from the first participation.";
+    }
+    const firstCode = String(first.group_code ?? "");
+    const secondCode = String(body.group_code ?? "");
+    const humanGroups = ["G1", "G2"];
+    const aiGroups = ["G3", "G4"];
+    const opposite =
+      (humanGroups.includes(firstCode) && aiGroups.includes(secondCode)) ||
+      (aiGroups.includes(firstCode) && humanGroups.includes(secondCode));
+    if (!opposite) return "The second participation group does not oppose the first participation group.";
+    return null;
+  } catch (error) {
+    console.error("Repeat participation verification request failed:", error instanceof Error ? error.message : "unknown error");
+    return "Unable to verify the first participation. Please retry later.";
+  }
+}
+
+
+
+const SUBMISSION_COMPARE_COLUMNS = [
+  "subject_id", "base_subject_id", "participation_number", "group_code", "group_type",
+  "locale", "participant_suggestion", "daily_trades", "chat_log",
+  "liability_self_percent", "liability_advisor_percent", "liability_market_percent",
+  "responsibility_shift_mean", "trust_ability_mean", "trust_benevolence_mean",
+  "trust_integrity_mean", "future_trust_mean", "manipulation_check", "raw_answers",
+  "final_cash", "final_shares", "final_assets",
+] as const;
+
+const NUMERIC_SUBMISSION_COLUMNS = new Set<string>([
+  "participation_number", "liability_self_percent", "liability_advisor_percent",
+  "liability_market_percent", "responsibility_shift_mean", "trust_ability_mean",
+  "trust_benevolence_mean", "trust_integrity_mean", "future_trust_mean",
+  "final_cash", "final_shares", "final_assets",
+]);
+
+function stableComparable(value: unknown): string {
+  if (Array.isArray(value)) return "[" + value.map(stableComparable).join(",") + "]";
+  if (value && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    return "{" + Object.keys(record).sort().map((key) =>
+      JSON.stringify(key) + ":" + stableComparable(record[key])
+    ).join(",") + "}";
+  }
+  return JSON.stringify(value);
+}
+
+function sameSubmissionValue(column: string, incoming: unknown, stored: unknown): boolean {
+  if (NUMERIC_SUBMISSION_COLUMNS.has(column)) {
+    const a = Number(incoming);
+    const b = Number(stored);
+    return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) < 0.000001;
+  }
+  return stableComparable(incoming) === stableComparable(stored);
+}
+
+async function getExistingSubmission(
+  projectUrl: string,
+  serverKey: ServerKey,
+  subjectId: string,
+): Promise<Record<string, unknown> | null> {
+  const headers: Record<string, string> = {
+    "apikey": serverKey.value,
+    "Cache-Control": "no-store",
+  };
+  if (serverKey.isJwt) headers["Authorization"] = "Bearer " + serverKey.value;
+  const url = new URL(projectUrl + "/rest/v1/experiment_data");
+  url.searchParams.set("select", SUBMISSION_COMPARE_COLUMNS.join(","));
+  url.searchParams.set("subject_id", "eq." + subjectId);
+  url.searchParams.set("limit", "1");
+  const response = await fetch(url.toString(), { method: "GET", headers });
+  if (!response.ok) {
+    console.error("Existing-submission lookup failed:", response.status, (await response.text()).slice(0, 500));
+    throw new Error("Unable to check the existing participant record.");
+  }
+  const rows = await response.json();
+  return Array.isArray(rows) && rows.length === 1 ? rows[0] as Record<string, unknown> : null;
+}
+
+function isIdenticalSubmission(existing: Record<string, unknown>, body: Record<string, unknown>): boolean {
+  return SUBMISSION_COMPARE_COLUMNS.every((column) =>
+    sameSubmissionValue(column, body[column], existing[column])
+  );
+}
+
+async function reserveRecoveryId(
+  projectUrl: string,
+  serverKey: ServerKey,
+  conflictingSubjectId: string,
+): Promise<{ new_subject_id: string; group_code: string } | null> {
+  const headers: Record<string, string> = {
+    "apikey": serverKey.value,
+    "Content-Type": "application/json",
+    "Cache-Control": "no-store",
+  };
+  if (serverKey.isJwt) headers["Authorization"] = "Bearer " + serverKey.value;
+  const response = await fetch(projectUrl + "/rest/v1/rpc/reserve_recovery_participant_id", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ p_conflicting_subject_id: conflictingSubjectId }),
+  });
+  if (!response.ok) {
+    console.error("Participant ID recovery reservation failed:", response.status, (await response.text()).slice(0, 500));
+    return null;
+  }
+  const result = await response.json();
+  const row = Array.isArray(result) ? result[0] : result;
+  if (!row || typeof row.new_subject_id !== "string" ||
+      !["G1", "G2", "G3", "G4"].includes(String(row.group_code))) return null;
+  return { new_subject_id: row.new_subject_id, group_code: String(row.group_code) };
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") {
     return new Response("ok", { status: 200, headers: corsHeaders });
@@ -179,6 +348,55 @@ Deno.serve(async (request: Request) => {
 
   try {
     const body = await request.json();
+    if (!isObject(body)) return jsonResponse(400, { ok: false, error: "Request body must be a JSON object." });
+
+    const projectUrlForModes = Deno.env.get("SUPABASE_URL");
+    const serverKeyForModes = getServerKey();
+    if (!projectUrlForModes || !serverKeyForModes) {
+      return jsonResponse(503, { ok: false, error: "Server-side database credentials are unavailable." });
+    }
+
+    if (body.mode === "check_participant_id") {
+      const subjectId = typeof body.subject_id === "string" ? body.subject_id.trim() : "";
+      if (!subjectId || subjectId.length > 64) {
+        return jsonResponse(400, { ok: false, error: "A valid participant ID is required." });
+      }
+      const existing = await getExistingSubmission(projectUrlForModes, serverKeyForModes, subjectId);
+      return jsonResponse(200, {
+        ok: true,
+        exists: !!existing,
+        participation_number: existing?.participation_number ?? null,
+      });
+    }
+
+    if (body.mode === "recover_id") {
+      const conflictingSubjectId = typeof body.conflicting_subject_id === "string"
+        ? body.conflicting_subject_id.trim() : "";
+      if (!conflictingSubjectId || conflictingSubjectId.length > 64) {
+        return jsonResponse(400, { ok: false, error: "A valid conflicting participant ID is required." });
+      }
+      const existing = await getExistingSubmission(projectUrlForModes, serverKeyForModes, conflictingSubjectId);
+      if (!existing || Number(existing.participation_number) !== 1) {
+        return jsonResponse(409, { ok: false, error: "Only an existing first-participation record can be recovered with a replacement ID." });
+      }
+      const reservation = await reserveRecoveryId(projectUrlForModes, serverKeyForModes, conflictingSubjectId);
+      if (!reservation) {
+        return jsonResponse(503, { ok: false, error: "Unable to reserve a replacement participant ID. Please retry." });
+      }
+      if (reservation.group_code !== existing.group_code) {
+        return jsonResponse(500, { ok: false, error: "The replacement assignment did not preserve the original experiment group." });
+      }
+      return jsonResponse(200, {
+        ok: true,
+        recovered: true,
+        old_subject_id: conflictingSubjectId,
+        new_subject_id: reservation.new_subject_id,
+        group_code: reservation.group_code,
+        group_type: reservation.group_code === "G1" || reservation.group_code === "G2" ? "human" : "ai",
+        participation_number: 1,
+      });
+    }
+
     const validationError = validatePayload(body);
     if (validationError) return jsonResponse(400, { ok: false, error: validationError });
 
@@ -186,6 +404,11 @@ Deno.serve(async (request: Request) => {
     const serverKey = getServerKey();
     if (!projectUrl || !serverKey) {
       return jsonResponse(503, { ok: false, error: "Server-side database credentials are unavailable." });
+    }
+
+    const repeatVerificationError = await verifyRepeatParticipationPair(projectUrl, serverKey, body as Record<string, unknown>);
+    if (repeatVerificationError) {
+      return jsonResponse(409, { ok: false, error: repeatVerificationError });
     }
 
     const headers: Record<string, string> = {
@@ -205,10 +428,52 @@ Deno.serve(async (request: Request) => {
     if (!response.ok) {
       const detail = await response.text();
       console.error("Experiment submission rejected by database:", response.status, detail.slice(0, 800));
-      if (response.status === 409 || detail.includes("23505")) {
-        return jsonResponse(409, { ok: false, error: "This participant ID has already been submitted." });
+      let parsed: Record<string, unknown> = {};
+      try { parsed = JSON.parse(detail) as Record<string, unknown>; } catch (_error) {}
+      const code = typeof parsed.code === "string" ? parsed.code : "";
+      const message = typeof parsed.message === "string" ? parsed.message : "";
+      if (code === "23505" || detail.includes("23505")) {
+        try {
+          const existing = await getExistingSubmission(projectUrl, serverKey, String(body.subject_id));
+          if (existing && isIdenticalSubmission(existing, body as Record<string, unknown>)) {
+            return jsonResponse(200, {
+              ok: true,
+              submitted: true,
+              already_submitted: true,
+              subject_id: body.subject_id,
+            });
+          }
+          if (existing && Number(existing.participation_number) === 1) {
+            return jsonResponse(409, {
+              ok: false,
+              conflict: true,
+              can_recover: true,
+              subject_id: body.subject_id,
+              error: "This participant ID already belongs to a different submitted record. You can preserve this experiment data and continue with a new ID.",
+            });
+          }
+        } catch (_lookupError) {
+          // Keep the original conflict response when the follow-up lookup is unavailable.
+        }
+        return jsonResponse(409, {
+          ok: false,
+          conflict: true,
+          can_recover: false,
+          error: "This participant ID has already been submitted and could not be safely matched to the current data.",
+          database_code: code || "23505",
+        });
       }
-      return jsonResponse(500, { ok: false, error: "Database rejected the experiment submission." });
+      if (response.status === 409) {
+        return jsonResponse(409, { ok: false, error: "The submission conflicts with an existing participation record." });
+      }
+      if (code === "PGRST204") {
+        return jsonResponse(500, { ok: false, error: "Database schema is missing a field required by this submission. Please contact the researcher.", database_code: code });
+      }
+      return jsonResponse(500, {
+        ok: false,
+        error: "Database rejected the experiment submission." + (message ? " " + message.slice(0, 240) : ""),
+        database_code: code || undefined,
+      });
     }
 
     return jsonResponse(200, { ok: true, submitted: true, subject_id: body.subject_id });
