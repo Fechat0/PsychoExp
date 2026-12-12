@@ -475,6 +475,12 @@ async function requestServerRepeatGroupAssignment(baseId){
  if(data.subject_id!==baseId+'-2'||Number(data.participation_number)!==2)throw new Error('服务器返回的第二次参与编号不一致。');
  return data.group_code;
 }
+async function requestServerParticipantStatus(participantId){
+ const {data,error}=await supabaseClient.functions.invoke('submit-experiment',{body:{mode:'check_participant_id',subject_id:participantId}});
+ if(error)throw error;
+ if(!data||data.ok!==true)throw new Error(data?.error||'无法检查参与编号状态');
+ return data;
+}
 async function initializeCookieAdmission(){
  const previousId=state.subject_id||'';
  const cookieId=readCookie('pxe_participant_id');
@@ -491,9 +497,24 @@ async function initializeCookieAdmission(){
  if(inferredNumber!==2)inferredNumber=1;
  participationNumber=inferredNumber;
  baseParticipantId=baseId;
- const participantId=participationNumber===2?baseId+'-2':baseId;
+ let participantId=participationNumber===2?baseId+'-2':baseId;
  const cookieGroup=readCookie('pxe_group_code'),pairedSubject=readCookie('pxe_assignment_subject_id');
  let groupCode='';
+ const completedCookieId=readCookie('pxe_completed_participant_id');
+ // A completed server-side record must not silently be reused by a fresh welcome session.
+ // Keep interrupted/in-progress sessions intact so their existing work can be recovered at submission.
+ if(participationNumber===1&&state.stage==='welcome'&&completedCookieId!==participantId){
+  try{
+   const existing=await requestServerParticipantStatus(participantId);
+   if(existing.exists){
+    state.stage='done';
+    state.completed_via_cookie=true;
+    writeCookie('pxe_completed_participant_id',participantId);
+   }
+  }catch(error){
+   console.warn('Participant ID status check failed; final submission will still enforce uniqueness.',error);
+  }
+ }
  if(pairedSubject===participantId&&GROUP_CONFIG[cookieGroup])groupCode=cookieGroup;
  else if(state.subject_id===participantId&&GROUP_CONFIG[state.group_code])groupCode=state.group_code;
  else if(participationNumber===2)groupCode=await requestServerRepeatGroupAssignment(baseId);
@@ -893,6 +914,7 @@ async function sendPayload(){
      const detail=await response.clone().json();
      if(detail?.error)message=String(detail.error);
      if(detail?.database_code)message+='（'+detail.database_code+'）';
+     if(detail?.conflict&&detail?.can_recover)state.submit_conflict=detail;
     }
    }catch(_){}
    throw new Error(message);
@@ -969,8 +991,64 @@ function renderDone(){
  if(repeat)repeat.onclick=startSecondParticipation;
 }
 // Keep the submit-failure view separate so a network/database error never looks like a successful submission.
+async function recoverSubmitWithNewId(){
+ const button=document.getElementById('recoverSubmit');
+ const status=document.getElementById('recoverSubmitStatus');
+ if(button){button.disabled=true;button.textContent='正在安全分配新编号…'}
+ if(status)status.textContent='正在检查原编号并保留原实验组…';
+ try{
+  const oldId=String(state.pending_payload?.subject_id||state.subject_id||'');
+  if(!oldId||!state.pending_payload)throw new Error('当前浏览器会话中没有可恢复的待提交数据。');
+  const {data,error}=await supabaseClient.functions.invoke('submit-experiment',{body:{mode:'recover_id',conflicting_subject_id:oldId}});
+  if(error){
+   let message=error.message||String(error);
+   try{const detail=error.context&&typeof error.context.clone==='function'?await error.context.clone().json():null;if(detail?.error)message=detail.error}catch(_){}
+   throw new Error(message);
+  }
+  if(!data||data.ok!==true||!data.new_subject_id||data.group_code!==state.pending_payload.group_code){
+   throw new Error(data?.error||'服务器没有确认新编号或原实验组保持不变。');
+  }
+  const newId=String(data.new_subject_id);
+  const expectedType=data.group_code==='G1'||data.group_code==='G2'?'human':'ai';
+  if(data.group_type!==expectedType||state.pending_payload.group_type!==expectedType){
+   throw new Error('新编号对应的实验组与原实验条件不一致，已停止恢复。');
+  }
+  state.subject_id=newId;
+  state.base_subject_id=newId;
+  state.participation_number=1;
+  state.group_code=data.group_code;
+  state.group_type=expectedType;
+  state.pending_payload.subject_id=newId;
+  state.pending_payload.base_subject_id=newId;
+  state.pending_payload.participation_number=1;
+  state.pending_payload.group_code=data.group_code;
+  state.pending_payload.group_type=expectedType;
+  participationNumber=1;
+  baseParticipantId=newId;
+  writeCookie('pxe_base_participant_id',newId);
+  writeCookie('pxe_participation_number','1');
+  writeCookie('pxe_participant_id',newId);
+  writeCookie('pxe_group_code',data.group_code);
+  writeCookie('pxe_assignment_subject_id',newId);
+  state.submit_conflict=null;
+  state.submit_error='';
+  state.stage='submitting';
+  save();render();
+  await sendPayload();
+ }catch(error){
+  if(button){button.disabled=false;button.textContent='保留当前数据，更换编号后继续提交'}
+  if(status)status.textContent=String(error?.message||error);
+ }
+}
+
 const originalRender=render;
-render=function(){if(state.stage==='submit_error'){app.innerHTML='<section class="hero"><div class="eyebrow">SUBMISSION INTERRUPTED</div><h1>数据尚未提交成功</h1><p>问卷答案和交易记录仍保存在当前浏览器会话中。请检查网络或数据库配置后重试。</p></section><section class="card narrow"><div class="notice error">'+esc(state.submit_error||'未知错误')+'</div><button class="btn primary full" id="retrySubmit">重试提交</button><p class="sub">不要清除浏览器会话数据，否则可能丢失本次进度。</p></section>';document.getElementById('retrySubmit').onclick=retrySubmit;return}return originalRender()};
+render=function(){if(state.stage==='submit_error'){
+ const recoverButton=state.submit_conflict?.can_recover?'<button class="btn primary full" id="recoverSubmit" style="margin-top:12px">保留当前数据，更换编号后继续提交</button><div class="status" id="recoverSubmitStatus"></div><p class="sub">新编号会沿用本次原有顾问类型和全部交易、聊天及问卷数据；原历史记录不会被修改。</p>':'';
+ app.innerHTML='<section class="hero"><div class="eyebrow">SUBMISSION INTERRUPTED</div><h1>数据尚未提交成功</h1><p>问卷答案和交易记录仍保存在当前浏览器会话中。请检查网络或数据库配置后重试。</p></section><section class="card narrow"><div class="notice error">'+esc(state.submit_error||'未知错误')+'</div>'+recoverButton+'<button class="btn primary full" id="retrySubmit" style="margin-top:12px">重试提交</button><p class="sub">不要清除浏览器会话数据，否则可能丢失本次进度。</p></section>';
+ const retry=document.getElementById('retrySubmit');if(retry)retry.onclick=retrySubmit;
+ const recover=document.getElementById('recoverSubmit');if(recover)recover.onclick=recoverSubmitWithNewId;
+ return;
+ }return originalRender()};
 if(state.stage==='submitting'&&state.pending_payload){state.stage='submit_error';state.submit_error='页面刷新中断了提交请求。请点击重试提交。';save()}
 
 /* ---------------- Chat-first experiment flow ---------------- */
