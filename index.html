@@ -458,33 +458,65 @@ function createParticipantId(){
  const raw=(window.crypto&&crypto.randomUUID)?crypto.randomUUID().replace(/-/g,'').slice(0,10):Math.random().toString(36).slice(2,12).toUpperCase();
  return 'PXE-'+raw.toUpperCase();
 }
+let baseParticipantId='';
+let participationNumber=1;
 let admissionError='';
 async function requestServerGroupAssignment(participantId){
  const response=await fetch(EDGE_FUNCTION_URL,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_ANON_KEY},cache:'no-store',body:JSON.stringify({mode:'assign_group',subject_id:participantId})});
- if(!response.ok)throw new Error('分组服务返回 HTTP '+response.status);
+ if(!response.ok){const detail=await response.json().catch(()=>({}));throw new Error(detail?.error||'分组服务返回 HTTP '+response.status);}
  const data=await response.json();
  if(!data||data.ok!==true||!GROUP_CONFIG[data.group_code])throw new Error(data?.error||'服务器未返回有效分组');
  return data.group_code;
 }
+async function requestServerRepeatGroupAssignment(baseId){
+ const response=await fetch(EDGE_FUNCTION_URL,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_ANON_KEY},cache:'no-store',body:JSON.stringify({mode:'assign_repeat_group',base_subject_id:baseId})});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok||!data||data.ok!==true||!GROUP_CONFIG[data.group_code])throw new Error(data?.error||'无法为第二次参与分配顾问，请稍后重试。');
+ if(data.subject_id!==baseId+'-2'||Number(data.participation_number)!==2)throw new Error('服务器返回的第二次参与编号不一致。');
+ return data.group_code;
+}
 async function initializeCookieAdmission(){
- const previousId=state.subject_id,previousType=state.group_type;
+ const previousId=state.subject_id||'';
  const cookieId=readCookie('pxe_participant_id');
- let participantId=cookieId||(previousId&&previousType?previousId:'');
- if(!participantId)participantId=createParticipantId();
+ const cookieBase=readCookie('pxe_base_participant_id');
+ const sessionBase=state.base_subject_id||'';
+ const inferredId=cookieId||previousId;
+ let baseId=cookieBase||sessionBase;
+ let inferredNumber=Number(readCookie('pxe_participation_number')||state.participation_number||0);
+ if(!baseId&&inferredId){
+  if(inferredId.endsWith('-2')){baseId=inferredId.slice(0,-2);inferredNumber=2;}
+  else baseId=inferredId;
+ }
+ if(!baseId)baseId=createParticipantId();
+ if(inferredNumber!==2)inferredNumber=1;
+ participationNumber=inferredNumber;
+ baseParticipantId=baseId;
+ const participantId=participationNumber===2?baseId+'-2':baseId;
  const cookieGroup=readCookie('pxe_group_code'),pairedSubject=readCookie('pxe_assignment_subject_id');
  let groupCode='';
  if(pairedSubject===participantId&&GROUP_CONFIG[cookieGroup])groupCode=cookieGroup;
+ else if(state.subject_id===participantId&&GROUP_CONFIG[state.group_code])groupCode=state.group_code;
+ else if(participationNumber===2)groupCode=await requestServerRepeatGroupAssignment(baseId);
  else if(!pairedSubject&&cookieId===participantId&&GROUP_CONFIG[cookieGroup])groupCode=cookieGroup;
- else if(!cookieId&&previousId===participantId&&GROUP_CONFIG[state.group_code])groupCode=state.group_code;
  else groupCode=await requestServerGroupAssignment(participantId);
  if(!GROUP_CONFIG[groupCode])throw new Error('分组信息无效，请刷新页面重试');
+
  state.subject_id=participantId;
+ state.base_subject_id=baseId;
+ state.participation_number=participationNumber;
  state.group_code=groupCode;
  state.group_type=GROUP_CONFIG[groupCode].advisorType;
+ writeCookie('pxe_base_participant_id',baseId);
+ writeCookie('pxe_participation_number',String(participationNumber));
  writeCookie('pxe_participant_id',participantId);
  writeCookie('pxe_group_code',groupCode);
  writeCookie('pxe_assignment_subject_id',participantId);
- cookieAdmissionReady=readCookie('pxe_participant_id')===participantId&&readCookie('pxe_group_code')===groupCode&&readCookie('pxe_assignment_subject_id')===participantId;
+ cookieAdmissionReady=
+  readCookie('pxe_base_participant_id')===baseId&&
+  readCookie('pxe_participation_number')===String(participationNumber)&&
+  readCookie('pxe_participant_id')===participantId&&
+  readCookie('pxe_group_code')===groupCode&&
+  readCookie('pxe_assignment_subject_id')===participantId;
  if(!cookieAdmissionReady)throw new Error('浏览器未能保存参与会话，请允许本站使用 Cookie 后刷新');
  const completedId=readCookie('pxe_completed_participant_id');
  if(completedId&&completedId===participantId){state.stage='done';state.completed_via_cookie=true;}
@@ -525,7 +557,7 @@ const QUESTIONS = [
  {id:'future_1',group:'未来信任',text:'未来再次进行类似投资时，我愿意继续听取这位顾问的建议。'},
  {id:'future_2',group:'未来信任',text:'当市场信息不充分、走势难以判断时，我愿意依赖这位顾问的专业判断来辅助自己作出投资决定。'}
 ];
-const DEFAULT_STATE = {version:1,stage:'welcome',subject_id:'',group_code:null,group_type:null,day_index:0,cash:100000,shares:0,current_action:null,daily_trades:[],advice_log:[],transition:null,liability:{self:40,advisor:30,market:30},answers:{},manipulation_check:'',participant_suggestion:'',pending_payload:null,chatHistory:[],chatCounts:{},chatOpenDay:0,adviceLoadingDays:[]};
+const DEFAULT_STATE = {version:1,stage:'welcome',subject_id:'',base_subject_id:'',participation_number:1,group_code:null,group_type:null,day_index:0,cash:100000,shares:0,current_action:null,daily_trades:[],advice_log:[],transition:null,liability:{self:40,advisor:30,market:30},answers:{},manipulation_check:'',participant_suggestion:'',pending_payload:null,chatHistory:[],chatCounts:{},chatOpenDay:0,adviceLoadingDays:[]};
 function loadState(){try{const s=JSON.parse(sessionStorage.getItem(STORAGE_KEY)||'null');if(s&&s.version===1)return {...structuredClone(DEFAULT_STATE),...s};}catch(e){console.warn('session restore failed',e)}return structuredClone(DEFAULT_STATE)}
 let state=loadState();
 // Pending network requests are ephemeral and must not survive a page reload.
@@ -840,7 +872,7 @@ function buildPayload(){
  const integrity=mean(get(['integrity_1','integrity_2']));
  const future=mean(get(['future_1','future_2']));
  const trades=state.daily_trades.slice().sort((a,b)=>a.day-b.day);
- return {subject_id:state.subject_id,group_code:state.group_code,group_type:state.group_type,locale:participantLocale,participant_suggestion:String(state.participant_suggestion||'').trim(),daily_trades:{interaction_protocol:'mandatory_advisor_consultation_before_action_v1',required_consultation_days:8,consultation_summary:Array.from({length:8},(_,i)=>{const day=i+1,entries=chatHistory.filter(item=>Number(item.day)===day&&!item.withdrawn);return {day,completed:hasCompletedAdvisorConsultation(day),participant_message_count:entries.filter(item=>item.role==='user'&&item.kind!=='rejected'&&String(item.text||'').trim()).length,advisor_reply_count:entries.filter(item=>item.role==='advisor'&&String(item.text||'').trim()).length}}),days:trades,advice_log:state.advice_log,market:MARKET},chat_log:chatHistory,liability_self_percent:state.liability.self,liability_advisor_percent:state.liability.advisor,liability_market_percent:state.liability.market,responsibility_shift_mean:Number(shift.toFixed(3)),trust_ability_mean:Number(ability.toFixed(3)),trust_benevolence_mean:Number(benevolence.toFixed(3)),trust_integrity_mean:Number(integrity.toFixed(3)),future_trust_mean:Number(future.toFixed(3)),manipulation_check:state.manipulation_check,raw_answers:state.answers,final_cash:Number(state.cash.toFixed(2)),final_shares:state.shares,final_assets:Number(asset(MARKET[9].price).toFixed(2))};
+ return {subject_id:state.subject_id,base_subject_id:state.base_subject_id||baseParticipantId||state.subject_id,participation_number:Number(state.participation_number||participationNumber||1),group_code:state.group_code,group_type:state.group_type,locale:participantLocale,participant_suggestion:String(state.participant_suggestion||'').trim(),daily_trades:{interaction_protocol:'mandatory_advisor_consultation_before_action_v1',required_consultation_days:8,consultation_summary:Array.from({length:8},(_,i)=>{const day=i+1,entries=chatHistory.filter(item=>Number(item.day)===day&&!item.withdrawn);return {day,completed:hasCompletedAdvisorConsultation(day),participant_message_count:entries.filter(item=>item.role==='user'&&item.kind!=='rejected'&&String(item.text||'').trim()).length,advisor_reply_count:entries.filter(item=>item.role==='advisor'&&String(item.text||'').trim()).length}}),days:trades,advice_log:state.advice_log,market:MARKET},chat_log:chatHistory,liability_self_percent:state.liability.self,liability_advisor_percent:state.liability.advisor,liability_market_percent:state.liability.market,responsibility_shift_mean:Number(shift.toFixed(3)),trust_ability_mean:Number(ability.toFixed(3)),trust_benevolence_mean:Number(benevolence.toFixed(3)),trust_integrity_mean:Number(integrity.toFixed(3)),future_trust_mean:Number(future.toFixed(3)),manipulation_check:state.manipulation_check,raw_answers:state.answers,final_cash:Number(state.cash.toFixed(2)),final_shares:state.shares,final_assets:Number(asset(MARKET[9].price).toFixed(2))};
 }
 async function submitSurvey(){
  const missing=QUESTIONS.filter(q=>!state.answers[q.id]);const status=document.getElementById('surveyStatus');
@@ -853,9 +885,23 @@ async function submitSurvey(){
 async function sendPayload(){
  try{
   const {data,error}=await supabaseClient.functions.invoke('submit-experiment',{body:state.pending_payload});
-  if(error)throw new Error(error.message||String(error));
+  if(error){
+   let message=error.message||String(error);
+   try{
+    const response=error.context;
+    if(response&&typeof response.clone==='function'){
+     const detail=await response.clone().json();
+     if(detail?.error)message=String(detail.error);
+     if(detail?.database_code)message+='（'+detail.database_code+'）';
+    }
+   }catch(_){}
+   throw new Error(message);
+  }
   if(!data||data.ok!==true)throw new Error(data?.error||'服务器未确认收到实验数据。');
-  state.stage='done';state.pending_payload=null;state.submitted_at=new Date().toISOString();writeCookie('pxe_completed_participant_id',state.subject_id);state.completed_via_cookie=readCookie('pxe_completed_participant_id')===state.subject_id;save();render();
+  state.stage='done';state.pending_payload=null;state.submitted_at=new Date().toISOString();
+  writeCookie('pxe_completed_participant_id',state.subject_id);
+  state.completed_via_cookie=readCookie('pxe_completed_participant_id')===state.subject_id;
+  save();render();
  }catch(e){
   console.error('Supabase insert failed',e);state.stage='submit_error';state.submit_error=String(e.message||e);save();render();
  }
@@ -863,13 +909,60 @@ async function sendPayload(){
 function renderSubmitting(){app.innerHTML='<section class="hero"><div class="eyebrow">SECURE DATA SUBMISSION / 05</div><h1>正在提交实验数据</h1><p>请保持页面开启，不要关闭浏览器。</p></section><section class="card narrow center"><div class="success-mark">↻</div><p>正在将交易记录与问卷答案写入实验数据库……</p></section>'}
 function renderSubmitError(){render()}
 function retrySubmit(){state.stage='submitting';save();render();sendPayload()}
+async function startSecondParticipation(){
+ if(participationNumber!==1||!state.completed_via_cookie)return;
+ const button=document.getElementById('startSecondParticipation');
+ const status=document.getElementById('secondParticipationStatus');
+ if(button){button.disabled=true;button.textContent='正在准备第二次参与…'}
+ if(status)status.textContent='正在验证第一次提交记录并分配新的顾问类型…';
+ try{
+  const baseId=baseParticipantId||state.base_subject_id||state.subject_id;
+  const groupCode=await requestServerRepeatGroupAssignment(baseId);
+  const subjectId=baseId+'-2';
+  const nextState=structuredClone(DEFAULT_STATE);
+  nextState.stage='brief';
+  nextState.subject_id=subjectId;
+  nextState.base_subject_id=baseId;
+  nextState.participation_number=2;
+  nextState.group_code=groupCode;
+  nextState.group_type=GROUP_CONFIG[groupCode].advisorType;
+  state=nextState;
+  participationNumber=2;
+  baseParticipantId=baseId;
+  chatHistory=[];
+  window.chatHistory=chatHistory;
+  state.chatHistory=chatHistory;
+  writeCookie('pxe_base_participant_id',baseId);
+  writeCookie('pxe_participation_number','2');
+  writeCookie('pxe_participant_id',subjectId);
+  writeCookie('pxe_group_code',groupCode);
+  writeCookie('pxe_assignment_subject_id',subjectId);
+  cookieAdmissionReady=
+   readCookie('pxe_base_participant_id')===baseId&&
+   readCookie('pxe_participation_number')==='2'&&
+   readCookie('pxe_participant_id')===subjectId&&
+   readCookie('pxe_group_code')===groupCode&&
+   readCookie('pxe_assignment_subject_id')===subjectId;
+  if(!cookieAdmissionReady)throw new Error('浏览器未能保存第二次参与会话，请允许 Cookie 后刷新页面。');
+  save();render();
+ }catch(error){
+  if(button){button.disabled=false;button.textContent='再次参与'}
+  if(status)status.textContent=String(error?.message||error);
+ }
+}
 function renderDone(){
  const hasRun=Array.isArray(state.daily_trades)&&state.daily_trades.length>0;
- const already=state.completed_via_cookie?'<div class="notice positive">系统已通过本浏览器 Cookie 识别到你完成过本次实验。请勿重复参与，感谢你的支持！</div>':'';
+ const already=state.completed_via_cookie?'<div class="notice positive">系统已通过本浏览器 Cookie 识别到你完成过本次实验。感谢你的支持！</div>':'';
  const summary=hasRun?'<div class="metrics" style="grid-template-columns:1fr 1fr;margin:20px 0"><div class="metric"><div class="label">最终模拟资产</div><div class="value">'+money(asset(MARKET[9].price))+'</div></div><div class="metric"><div class="label">累计持股</div><div class="value">'+state.shares.toLocaleString('zh-CN')+'</div></div></div>':'';
+ const isFirstCompleted=state.completed_via_cookie&&Number(state.participation_number||1)===1;
+ const isSecondCompleted=state.completed_via_cookie&&Number(state.participation_number||1)===2;
  const heading=state.completed_via_cookie?'感谢您的参与！':'感谢你的参与！';
- const description=state.completed_via_cookie?'本浏览器记录显示，你已经完成本次实验，无需再次参加。':'交易记录与问卷答案已成功提交。你的参与为行为决策研究提供了重要数据。';
- app.innerHTML=renderSteps(4)+'<section class="hero"><div class="eyebrow">EXPERIMENT COMPLETED / 05</div><h1>'+heading+'</h1><p>'+description+'</p></section><section class="card narrow center"><div class="success-mark">✓</div><h2>实验已完成</h2>'+summary+already+'<div class="notice">实验结束说明：本页面行情为模拟情境，所有交易均为虚拟交易，不代表真实证券市场或投资建议。此浏览器已记录完成状态，请勿清除 Cookie 或更换浏览器，以免系统无法识别已完成的参与会话。</div><p class="sub">感谢你的时间与帮助。你现在可以关闭本页面。</p></section>';
+ const description=isFirstCompleted?'你已完成第一次参与。你可以选择再次参与，第二次记录会使用同一编号并标记为第 2 次参与。':(isSecondCompleted?'你已完成两次参与，感谢你的时间与帮助。':'交易记录与问卷答案已成功提交。你的参与为行为决策研究提供了重要数据。');
+ const repeatButton=isFirstCompleted?'<div style="margin-top:18px"><button class="btn primary full" id="startSecondParticipation">再次参与 ↗</button><p class="sub" style="margin-top:9px">第二次参与将以“'+esc(state.base_subject_id||baseParticipantId||state.subject_id)+'-2”作为编号保存，并与第一次记录配对。</p><div class="status" id="secondParticipationStatus"></div></div>':'';
+ const finishNote=isSecondCompleted?'<p class="sub">此浏览器已记录两次参与完成状态，不能在同一参与编号下继续创建第三次记录。</p>':'<p class="sub">感谢你的时间与帮助。你现在可以关闭本页面。</p>';
+ app.innerHTML=renderSteps(4)+'<section class="hero"><div class="eyebrow">EXPERIMENT COMPLETED / 05</div><h1>'+heading+'</h1><p>'+description+'</p></section><section class="card narrow center"><div class="success-mark">✓</div><h2>实验已完成</h2>'+summary+already+'<div class="notice">实验结束说明：本页面行情为模拟情境，所有交易均为虚拟交易，不代表真实证券市场或投资建议。此浏览器已记录完成状态，请勿清除 Cookie 或更换浏览器，以免系统无法识别已完成的参与会话。</div>'+repeatButton+finishNote+'</section>';
+ const repeat=document.getElementById('startSecondParticipation');
+ if(repeat)repeat.onclick=startSecondParticipation;
 }
 // Keep the submit-failure view separate so a network/database error never looks like a successful submission.
 const originalRender=render;
