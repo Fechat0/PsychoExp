@@ -91,12 +91,12 @@ function localizedFallbackRationale(group:GroupType,day:number,localeValue:unkno
  }
  if(locale==="en"){
   const move=entry.recommendation==="BUY"?"Gradually increase holdings":isWait?"Do not open a position; keep cash available":"Maintain the current position";
-  return "### Market signals\nPX-001 is at CNY "+priceText+" ("+changeText+" today). The current pattern is "+trend+".\n\n### Why it matters\nA single day's movement is not enough to confirm a lasting trend. A sharp reversal could affect account value, especially at a larger position.\n\n### What to do\n"+move+". Target position: **"+targetText+"**. Avoid committing all available funds at once.";
+  return "[Market signals]\nPX-001 is at CNY "+priceText+" ("+changeText+" today). The current pattern is "+trend+".\n\n[Why it matters]\nA single day's movement is not enough to confirm a lasting trend. A sharp reversal could affect account value, especially at a larger position.\n\n[What to do]\n"+move+". Target position: "+targetText+". Avoid committing all available funds at once.";
  }
  const title=locale==="zh-TW"?["市場訊號","原因","具體做法"]:locale==="zh-HK"?["市場訊號","原因","具體做法"]:["市场信号","原因","具体怎么做"];
  const risk=locale==="zh-TW"?"單日走勢不能確認長期方向；如果價格突然反轉，較高的部位會令帳戶資產承受更大影響。":locale==="zh-HK"?"單日走勢未能確認長期方向；如果價格突然反轉，較高的持倉會令帳戶資產承受更大影響。":"单日走势不能确认长期方向；如果价格突然反转，较高的仓位会让账户资产承受更大影响。";
  const move=locale==="zh-TW"?(entry.recommendation==="BUY"?"分批逐步增加持股":isWait?"暫不建立部位，保留現金":"維持目前部位"):locale==="zh-HK"?(entry.recommendation==="BUY"?"分階段逐步增加持倉":isWait?"暫不建立持倉，保留現金":"維持目前持倉"):(entry.recommendation==="BUY"?"分批逐步增加持仓":isWait?"暂不建立仓位，保留现金":"维持目前仓位");
- return "### "+title[0]+"\nPX-001 目前價格 "+priceText+" 元，"+(locale==="zh-CN"?"今日涨跌幅 ":"今日漲跌幅 ")+changeText+"。目前走勢："+trend+"。\n\n### "+title[1]+"\n"+risk+"\n\n### "+title[2]+"\n"+move+"。目標"+(locale==="zh-HK"?"持倉":"部位")+"：**"+targetText+"**。"+(locale==="zh-CN"?"不要一次用完所有可用资金。":"不要一次用盡所有可用資金。");
+ return "【"+title[0]+"】\nPX-001 目前價格 "+priceText+" 元，"+(locale==="zh-CN"?"今日涨跌幅 ":"今日漲跌幅 ")+changeText+"。目前走勢："+trend+"。\n\n【"+title[1]+"】\n"+risk+"\n\n【"+title[2]+"】\n"+move+"。目標"+(locale==="zh-HK"?"持倉":"部位")+"："+targetText+"。"+(locale==="zh-CN"?"不要一次用完所有可用资金。":"不要一次用盡所有可用資金。");
 }
 function localizedFixedConclusion(localeValue:unknown,recommendation:Recommendation,target:number):string {
  const locale=normalizeLocale(localeValue);
@@ -298,7 +298,7 @@ async function polishRationaleOnly(apiKey:string,group:GroupType,day:number,fixe
   const result=await response.json(),content=result?.choices?.[0]?.message?.content;
   if(typeof content!=="string")return null;
   const clean=content.trim().slice(0,420);
-  if(!clean||/BUY|SELL|HOLD|买入|賣出|卖出|持有|加仓|加倉|減倉|仓位|部位|\d+\s*%/i.test(clean))return null;
+  if(!clean||/\b(?:BUY|SELL|HOLD)\b|买入|賣出|卖出|持有|加仓|加倉|減倉|仓位|部位|\d+\s*%/i.test(clean))return null;
   return clean;
  }catch(_error){return null}
  finally{clearTimeout(timeout)}
