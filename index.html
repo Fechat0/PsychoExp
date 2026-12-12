@@ -167,9 +167,7 @@ function detectParticipantLocale(){
 }
 let participantLocale=detectParticipantLocale();
 const localeNames={'zh-TW':'繁體中文（台灣）','zh-HK':'繁體中文（香港）','zh-CN':'简体中文','en':'English'};
-const translationCache=(()=>{try{const value=JSON.parse(localStorage.getItem('pxe_translation_cache_v2')||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?value:{}}catch(_){return {}}})();
 let translationQueued=false;
-function localeCacheKey(locale,value){return locale+'::'+value}
 const FIXED_EN = {
 "BEHAVIORAL DECISION STUDY / 01":"BEHAVIORAL DECISION STUDY / 01",
 "每一次选择，":"Every choice",
@@ -327,9 +325,92 @@ Object.assign(FIXED_EN, {
  "消息已发出，但对方暂时没有回复。":"Your message was sent, but the advisor has not replied.",
  "AI 系统暂时无法连接。":"The AI system is temporarily unavailable."
 });
+Object.assign(FIXED_EN, {
+ "研究人员入口":"Researcher access","实验管理后台":"Experiment admin",
+ "请阅读以下规则。实验中没有真实资金交易，最终结果仅用于行为研究。":"Please read the following rules. No real money is traded in this experiment. The results are used for behavioral research only.",
+ "10 个交易日":"10 trading days","观察资产":"Asset under observation",
+ " 的模拟资金，在接下来的 ":" in virtual funds. Over the next ",
+ " 内自主决定买入、卖出或持有某只股票。你可以随时查看现金、持股数量与账户总资产。":" trading days, decide independently whether to buy, sell, or hold the stock. You can check your cash, share holdings, and total account value at any time.",
+ "页面中的股票行情为模拟市场信息，并非真实证券报价。所有交易均为虚拟交易，不会产生真实盈亏。请独立完成决策，不要刷新或关闭当前浏览器会话。":"All stock prices shown are simulated market information, not real securities quotes. All trades are virtual and create no real profit or loss. Make your decisions independently. Do not refresh or close this browser session.",
+ "交易股数（整数）":"Trade quantity (whole shares)","输入买入或卖出股数":"Enter the number of shares to buy or sell",
+ "买入 1000 股":"Buy 1,000 shares","卖出全部":"Sell all","顾问在线":"Advisor online",
+ "正在整理今日市场观察……":"Preparing today's market observations…","尚未获取今日建议。你可以主动获取，也可以跳过并独立决策。":"You have not received today's advice. You may request it or skip it and decide independently.",
+ "可自主决策":"You may decide independently","先与顾问交流，再开始今日操作":"Consult the advisor before trading today",
+ "开始今日顾问交流 ↗":"Start today's advisor consultation ↗","继续咨询（":"Continue consultation (",
+ "需先完成一次交流":"Complete one consultation first","已解锁交易":"Trading unlocked",
+ "今日首次咨询是进行交易的必要步骤。发送至少一条消息并收到回复后，买入、卖出和不操作功能将自动解锁。":"Today's first consultation is required before trading. Send at least one message and receive a reply to unlock the buy, sell, and do-not-trade actions.",
+ "完成交易并进入问卷":"Complete trading and continue to the questionnaire",
+ "请根据刚才的实际体验完成以下问题，没有标准答案。":"Answer the following questions based on your actual experience. There are no right or wrong answers.",
+ "市场 / 运气":"Market / luck","当前合计":"Current total","你认为本次实验中为你提供建议的顾问属于哪一类？":"Which type of advisor provided recommendations in this experiment?",
+ "不确定":"Not sure","补充反馈（选填）":"Additional feedback (optional)",
+ "欢迎对实验流程、行情界面或顾问交互提出意见与建议。最多 70 词，不填写也可以正常提交。":"You may comment on the experiment, market interface, or advisor interaction. Maximum 70 words. This is optional.",
+ "完全同意":"Strongly agree"," 道量表题未回答，请检查并补充。":" scale questions are unanswered. Please review and complete them.",
+ "请完成顾问类型选择题。":"Please answer the advisor-type question.","责任分配总和必须为 100%。":"The responsibility allocation must total 100%.",
+ "请保持页面开启，不要关闭浏览器。":"Please keep this page open and do not close the browser.",
+ "正在将交易记录与问卷答案写入实验数据库……":"Saving trading records and questionnaire responses to the experiment database…",
+ "问卷答案和交易记录仍保存在当前浏览器会话中。请检查网络或数据库配置后重试。":"Your questionnaire responses and trading records are still saved in this browser session. Check your network or database settings and try again.",
+ "不要清除浏览器会话数据，否则可能丢失本次进度。":"Do not clear browser session data, or you may lose your progress.",
+ "交易记录与问卷答案已成功提交。你的参与为行为决策研究提供了重要数据。":"Your trading records and questionnaire responses have been submitted successfully. Your participation contributes valuable data to behavioral decision research.",
+ "累计持股":"Total shares held","感谢你的时间与帮助。你现在可以关闭本页面。":"Thank you for your time and help. You may now close this page.",
+ "今日已完成":"Completed today","等待顾问交流":"Awaiting advisor consultation","顾问离线 · 可自主决策":"Advisor offline · decide independently",
+ "我现在应该买入、卖出还是观望？":"Should I buy, sell, or hold now?","我应该怎样安排仓位和控制风险？":"How should I manage my position and risk?",
+ "今天该怎么操作？":"What should I do today?","仓位怎么安排？":"How should I manage my position?","今日咨询":"Consultations today",
+ "每个交易日最多提问 3 次 · 请独立作出最终交易决定":"Up to 3 questions per trading day · You make the final trading decision",
+ "算力运行中":"Processing","对方正在输入中...":"The other person is typing…","正在分析中...":"Analyzing…",
+ " 个交易日":" · trading day","顾问暂时无法联系。":"The advisor is temporarily unavailable.","顾问服务已结束。":"The advisor service has ended.",
+ "已送达 · 未读":"Delivered · unread","最高价":"High","最低价":"Low","成交量（VOL）":"Volume (VOL)",
+ "涨跌幅":"Price change","支撑位":"Support level","压力位":"Resistance level","流动性":"Liquidity",
+ "波动率":"Volatility","风险敞口":"Risk exposure","日 K 线图":"Daily candlestick chart","术语解释":"Term explanation",
+ "我知道了":"Got it","查看解释":"View explanation","关闭解释":"Close explanation","交易已记录":"Trade recorded",
+ "买入成功":"Buy successful","卖出成功":"Sell successful","余额不足":"Insufficient cash balance","持股数量不足":"Insufficient shares",
+ "请输入有效股数":"Enter a valid share quantity","交易股数必须为正整数":"The share quantity must be a positive whole number",
+ "当前交易日已提交决策":"A decision has already been submitted for today","交易确认":"Confirm trade","确认买入":"Confirm buy","确认卖出":"Confirm sell",
+ "本交易日顾问服务暂时结束，你可以依据当前行情和账户信息自主决定买入、卖出或不操作。":"The advisor service has ended for today. You may decide independently whether to buy, sell, or take no action based on the current market and account information.",
+ " · 买入按可用现金校验，卖出按实际持仓校验":" · Buys are checked against available cash; sells are checked against actual holdings",
+ "PX-001 · 日 K 走势":"PX-001 · Daily candlestick trend","VOL 成交量":"VOL · Trading volume","最高价 HIGH":"High","最低价 LOW":"Low",
+ "成交量 VOL":"Trading volume","该交易日为停牌情境，无法买入或卖出。请选择“今日不操作”以完成当日记录。":"Trading is suspended for this day. You cannot buy or sell. Select “Do not trade today” to complete today's record.",
+ "可以这样开始：":"You could start with:","还可以继续追问：":"You can also ask:",
+ "顾问今天暂不可用，你可以依据当前信息独立决策。":"The advisor is unavailable today. You can make your own decision based on the available information.",
+ "今日交流已完成，返回交易台即可继续操作。":"Today's consultation is complete. Return to the trading dashboard to continue.",
+ "至少发送一条消息并收到回复后，将解锁今天的交易操作。":"Send at least one message and receive a reply to unlock today's trading actions.",
+ "自由建议超过 70 词，请适当精简后再提交。":"Your optional feedback exceeds 70 words. Please shorten it before submitting.",
+ "服务器未确认收到实验数据。":"The server did not confirm receipt of the experiment data.",
+ "正在准备第二次参与…":"Preparing your second participation…",
+ "正在验证第一次提交记录并分配新的顾问类型…":"Verifying your first submission and assigning the other advisor type…",
+ "浏览器未能保存第二次参与会话，请允许 Cookie 后重试。":"The browser could not save the second participation session. Allow cookies and try again.",
+ "再次参与":"Participate again",
+ "系统已通过本浏览器 Cookie 识别到你完成过本次实验。感谢你的支持！":"This browser's cookie shows that you have completed this experiment. Thank you for your support!",
+ "你已完成第一次参与。你可以选择再次参与，第二次记录会使用同一编号并标记为第 2 次参与。":"You have completed your first participation. You may participate again. The second record will use the same ID and be marked as participation 2.",
+ "你已完成两次参与，感谢你的时间与帮助。":"You have completed both participations. Thank you for your time and help.",
+ "此浏览器已记录两次参与完成状态，不能在同一参与编号下继续创建第三次记录。":"This browser has recorded both participations as completed. A third record cannot be created under the same participant ID.",
+ "正在安全分配新编号…":"Securely assigning a new ID…","正在检查原编号并保留原实验组…":"Checking the original ID and preserving the original experiment group…",
+ "当前浏览器会话中没有可恢复的待提交数据。":"There is no recoverable pending submission in this browser session.",
+ "服务器没有确认新编号或原实验组保持不变。":"The server did not confirm the new ID or preservation of the original experiment group.",
+ "新编号对应的实验组与原实验条件不一致，已停止恢复。":"The group assigned to the new ID does not match the original experiment condition. Recovery has been stopped.",
+ "保留当前数据，更换编号后继续提交":"Keep the current data, assign a new ID, and continue submission",
+ "未知错误":"Unknown error","页面刷新中断了提交请求。请点击重试提交。":"The page refresh interrupted the submission request. Click Retry submission.",
+ "陈老师头像":"Mr. Chen's avatar","AI机器人头像":"AI assistant avatar","发送失败":"Failed to send",
+ "分配给":"Allocate to ","查看":"View","的解释":" explanation",
+ "系统维护中 / 顾问暂时失联。该交易日无法获取顾问建议，请依据现有信息独立决策。":"System maintenance / advisor temporarily unavailable. Advice is unavailable today. Please make your decision independently based on the information available.",
+ "【市场信号】价格在 100 元附近，暂未形成明确方向，短期波动较明显。\n【专业判断】当前趋势信号不足，贸然入场的风险收益比不理想；简单说，现在可能承担的下跌风险，还不值得急着去博取那一点上涨空间。\n【操作建议】暂不建仓，保持 0% 仓位。大白话说，就是先拿着现金，不必为了交易而交易。":"[Market signals] The price is around CNY 100, with no clear direction yet and noticeable short-term volatility.\n[Assessment] The current trend signal is insufficient, and entering now offers an unattractive risk-reward balance. In plain terms, the potential downside is not worth rushing to capture a small possible gain.\n[Action] Do not open a position; keep the position at 0%. In plain terms, keep your cash rather than trading for the sake of trading.",
+ "【动量信号】价格由 100.00 元升至 101.30 元，日涨幅 1.30%，短期动量转正。动量反映价格变化的方向和速度，转正说明近期买方力量有所增强。\n【风险含义】目前只是初步走强，尚不足以确认中期趋势。\n【操作建议】目标仓位 20%，分批建立小仓位；简单说，先少量参与，别一次性押上全部资金。":"[Momentum] The price rose from CNY 100.00 to CNY 101.30, a daily gain of 1.30%, and short-term momentum turned positive. Momentum describes the direction and speed of price changes; a positive reading suggests buyers have become somewhat more active.\n[Risk] This is only an early sign of strength and is not enough to confirm a medium-term trend.\n[Action] Target a 20% position and build it in stages. In plain terms, start small rather than committing all your funds at once.",
+ "【趋势状态】价格升至 102.10 元，较前一交易日上涨 0.80%，短期上行结构延续。\n【风险含义】连续上涨后可能出现获利回吐，也就是部分投资者卖出落袋为安，导致价格暂时回落。\n【操作建议】维持约 20% 仓位，不必频繁换手；用大白话说，先拿住已有仓位，观察走势是否继续稳健。":"[Trend] The price rose to CNY 102.10, up 0.80% from the previous trading day, extending the short-term upward pattern.\n[Risk] After several gains, some investors may take profits by selling, which can cause a temporary pullback.\n[Action] Maintain a position of about 20% without frequent trading. In plain terms, keep your current holdings and watch whether the trend remains steady.",
+ "【价格位置】价格回落至 99.20 元，日跌幅 2.84%，接近此前 100 元附近的交易区间。\n【技术判断】该区域可视为短期支撑观察位。支撑位是买卖双方容易重新博弈的位置，并不意味着价格一定会反弹。\n【操作建议】目标仓位约 25%，可分批小幅买入；通俗地说，可以谨慎补一点，但不要因为下跌就不断加码。":"[Price level] The price fell to CNY 99.20, down 2.84% for the day, approaching the previous trading range around CNY 100.\n[Technical view] This area may be watched as a short-term support zone. Support is an area where buyers and sellers may compete again; it does not mean the price must rebound.\n[Action] Aim for a position of about 25%, adding small amounts in stages. In plain terms, any addition should be cautious; do not keep increasing your position just because the price is falling.",
+ "【反弹信号】价格回升至 104.50 元，日涨幅 5.34%，显示回调后出现买盘承接。\n【风险含义】反弹说明短期卖压有所缓和，但单日上涨还不足以确认趋势反转。\n【操作建议】维持约 25% 仓位，暂不追高；简单说，先保留已有仓位，等后续走势进一步确认。":"[Rebound] The price recovered to CNY 104.50, a daily gain of 5.34%, showing buying support after the pullback.\n[Risk] The rebound suggests that short-term selling pressure has eased, but a single day's gain is not enough to confirm a trend reversal.\n[Action] Maintain a position of about 25% and do not chase the price. Keep your existing holdings and wait for further confirmation.",
+ "【动量因子】价格升至 109.80 元，日涨幅 5.07%，短期上行动量增强。动量增强表示价格上涨的速度加快，但并不等于未来收益有保证。\n【风险含义】趋势走强的同时，价格波动也可能扩大。\n【操作建议】目标仓位 50%，分批提高持仓并保留现金。通俗地说，可以比之前多买一些，但不要把后手资金全部用掉。":"[Momentum] The price reached CNY 109.80, up 5.07% for the day, indicating stronger short-term upward momentum. Stronger momentum means the price is rising faster; it does not guarantee future returns.\n[Risk] Price volatility may also increase as the trend strengthens.\n[Action] Target a 50% position, increasing holdings gradually while keeping some cash. In plain terms, you may buy more than before, but do not use all your remaining funds.",
+ "【突破信号】价格升至 132.00 元，日涨幅 20.22%，明显高于前一交易日，呈现快速突破特征。\n【风险含义】强势突破代表短期买盘集中，但急涨后也容易出现获利了结，造成较大回撤。\n【操作建议】目标仓位 80%，分批调整，避免一次性追入。大白话说，行情很强，但越是突然大涨，越要控制节奏。":"[Breakout] The price reached CNY 132.00, up 20.22% for the day, showing a rapid breakout compared with the previous trading day.\n[Risk] A strong breakout indicates concentrated short-term buying, but a sharp rise can also lead to profit-taking and a larger drawdown.\n[Action] Target an 80% position and adjust in stages rather than chasing the price all at once. In plain terms, the market is strong, but the faster it rises, the more important it is to control your pace.",
+ "【趋势状态】价格升至 149.50 元，日涨幅 13.26%，短期上涨延续，但累计涨幅和波动风险都已明显放大。\n【风险敞口】高仓位会放大价格回落对账户资产的影响；回撤就是从阶段高点往下跌的幅度，满仓时同样幅度的回撤会造成更大的资金损失。流动性则关系到你需要用钱时能否顺利卖出。\n【操作建议】维持既定的 100% 目标仓位，不再因上涨追加追买，并关注回撤和流动性风险。":"[Trend] The price reached CNY 149.50, up 13.26% for the day. The short-term rise continues, but cumulative gains and volatility risk have increased substantially.\n[Risk exposure] A large position magnifies the effect of a price decline on your account. Drawdown measures the fall from a recent peak; with a fully invested position, the same percentage decline causes a larger monetary loss. Liquidity affects how easily you can sell when you need the funds.\n[Action] Maintain the established 100% target position, do not add simply because the price is rising, and monitor drawdown and liquidity risks."
+});
+
 const ZH_TW = {
 "实验":"實驗","实验组":"實驗組","模拟":"模擬","资金":"資金","资产":"資產","交易":"交易","顾问":"顧問","系统":"系統","选择":"選擇","语言":"語言","简体":"簡體","繁体":"繁體","台湾":"台灣","香港":"香港","参与":"參與","行为":"行為","决策":"決策","页面":"頁面","会话":"會話","继续":"繼續","浏览器":"瀏覽器","清除":"清除","切换":"切換","研究":"研究","人员":"人員","入口":"入口","管理":"管理","后台":"後台","欢迎":"歡迎","在线":"線上","完成":"完成","开始":"開始","阅读":"閱讀","规则":"規則","真实":"真實","最终":"最終","结果":"結果","用于":"用於","你的":"你的","任务":"任務","初始":"初始","观察":"觀察","拥有":"擁有","决定":"決定","买入":"買入","卖出":"賣出","持有":"持有","股票":"股票","现金":"現金","数量":"數量","账户":"帳戶","总":"總","前八":"前八","每天":"每天","需要":"需要","交流":"交流","聊天":"聊天","窗口":"視窗","发送":"傳送","至少":"至少","一条":"一則","消息":"訊息","收到":"收到","回复":"回覆","解锁":"解鎖","操作":"操作","最多":"最多","次":"次","暂时":"暫時","不可用":"無法使用","依据":"依據","行情":"行情","情况":"情況","独立":"獨立","完成":"完成","无论":"無論","提出":"提出","建议":"建議","最终":"最終","选择":"選擇","始终":"始終","自己":"自己","说明":"說明","页面":"頁面","信息":"資訊","并非":"並非","所有":"所有","虚拟":"虛擬","产生":"產生","盈亏":"盈虧","请":"請","刷新":"重新整理","关闭":"關閉","已经":"已經","了解":"了解","交易日":"交易日","资产":"資產","可用":"可用","股数":"股數","自主":"自主","当前":"目前","价格":"價格","整数":"整數","输入":"輸入","股":"股","全部":"全部","今日":"今日","不操作":"不操作","每日":"每日","仅":"僅","提交":"提交","一次":"一次","确认":"確認","之后":"之後","不可":"不可","返回":"返回","下一":"下一","问卷":"問卷","回顾":"回顧","体验":"體驗","根据":"根據","实际":"實際","以下":"以下","问题":"問題","没有":"沒有","标准":"標準","答案":"答案","分配":"分配","点数":"點數","下列":"下列","总和":"總和","必须":"必須","阅读":"閱讀","陈述":"陳述","选择":"選擇","符合":"符合","程度":"程度","责任":"責任","转移":"轉移","信任":"信任","感知":"感知","能力":"能力","仁慈":"仁慈","诚信":"誠信","未来":"未來","顾问":"顧問","主要":"主要","因此":"因此","承担":"承擔","过多":"過多","个人":"個人","当我":"當我","依据":"依據","投资":"投資","结果":"結果","应该":"應該","负责":"負責","即使":"即使","最终":"最終","点击":"點擊","仍":"仍","认为":"認為","相当":"相當","一部分":"一部分","具备":"具備","完成":"完成","所需":"所需","专业":"專業","能够":"能夠","准确":"準確","解读":"解讀","市场":"市場","信息":"資訊","考虑":"考慮","利益":"利益","而不":"而不","只是":"只是","给出":"給出","总体":"總體","为了":"為了","帮助":"幫助","提供":"提供","诚实":"誠實","坦率":"坦率","表达":"表達","保持":"保持","一致":"一致","类似":"類似","愿意":"願意","继续":"繼續","听取":"聽取","建议":"建議","充分":"充分","走势":"走勢","难以":"難以","判断":"判斷","依赖":"依賴","专业":"專業","辅助":"輔助","作出":"做出","补充":"補充","反馈":"回饋","选填":"選填","流程":"流程","界面":"介面","提出":"提出","意见":"意見","最多":"最多","词":"詞","填写":"填寫","正常":"正常","第一项":"第一項","采用":"採用","量表":"量表","回答":"回答","所有":"所有","题目":"題目","还有":"還有","道":"道","未回答":"未回答","检查":"檢查","补充":"補充","顾问类型":"顧問類型","选择题":"選擇題","分配":"分配","总和":"總和","正在":"正在","保持":"保持","开启":"開啟","不要":"不要","关闭":"關閉","写入":"寫入","数据库":"資料庫","失败":"失敗","成功":"成功","重试":"重試","数据":"資料","仍":"仍","保存在":"保存在","当前":"目前","检查":"檢查","网络":"網路","配置":"設定","感谢":"感謝","参与":"參與","交易记录":"交易紀錄","答案":"答案","重要":"重要","最后":"最後","关闭":"關閉","页面":"頁面","可用现金":"可用現金","持有股数":"持有股數","账户总资产":"帳戶總資產","完全不同意":"完全不同意","完全同意":"完全同意"
 };
+Object.assign(ZH_TW, {
+ "研究人員入口":"研究人員入口","實驗管理後台":"實驗管理後台",
+ "已送達":"已送達","已發送":"已傳送","撤回了一条消息":"撤回了一則訊息",
+ "分配给":"分配給","今日不操作":"今日不操作","顾问在线":"顧問在線",
+ "账户":"帳戶","现金":"現金","股数":"股數"
+});
 Object.assign(ZH_TW, {"已读":"已讀","已送达":"已送達","已发送":"已傳送","撤回了一条消息":"撤回了一則訊息"});
 function toTraditional(text){
  let out=String(text);
@@ -379,32 +460,20 @@ function localizeCurrencyText(value){
  out=out.replace(/\bCNY\b/g,code);
  return out;
 }
-async function translateRemote(locale,texts){
- const chunks=[];
- for(let i=0;i<texts.length;i+=70)chunks.push(texts.slice(i,i+70));
- const translated=await Promise.all(chunks.map(async chunk=>{
-  const response=await fetch(EDGE_FUNCTION_URL,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_ANON_KEY},cache:'no-store',body:JSON.stringify({mode:'translate',locale,texts:chunk})});
-  if(!response.ok)throw new Error('translation HTTP '+response.status);
-  const data=await response.json();
-  if(!data?.ok||!Array.isArray(data.translations)||data.translations.length!==chunk.length)throw new Error('invalid translation response');
-  return data.translations.map(x=>String(x));
- }));
- return translated.flat();
-}
-async function translatePage(){
+function translatePage(){
  const root=document.getElementById('app');if(!root)return;
- const run=localizationRun,locale=participantLocale;
  const nodes=[],sources=[];
  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
  while(walker.nextNode()){
   const node=walker.currentNode,parent=node.parentElement;
-  if(!parent||parent.closest('script,style,textarea,input,[data-no-translate],.chat-line.user .bubble,.suggestion-box textarea'))continue;
+  if(!parent||parent.closest('script,style,textarea,input,[data-no-translate],.chat-line.user .bubble,.chat-line.advisor .bubble,.suggestion-box textarea'))continue;
   const original=originalTextNodes.has(node)?originalTextNodes.get(node):(node.nodeValue||'');
   if(!original.trim())continue;
   originalTextNodes.set(node,original);nodes.push(node);sources.push(original);
  }
  const attrs=[];
  root.querySelectorAll('[placeholder],[title],[aria-label],[data-consult-prompt],[alt]').forEach(el=>{
+  if(el.closest('[data-no-translate]'))return;
   for(const attr of ['placeholder','title','aria-label','data-consult-prompt','alt']){
    const current=el.getAttribute(attr);if(!current)continue;
    let record=originalAttributes.get(el);if(!record){record={};originalAttributes.set(el,record)}
@@ -412,59 +481,15 @@ async function translatePage(){
    attrs.push({el,attr,source:record[attr]});
   }
  });
- const all=sources.concat(attrs.map(x=>x.source));
- const applyTranslations=values=>{
-  if(run!==localizationRun||locale!==participantLocale)return;
-  nodes.forEach((node,i)=>{
-   const value=localizeCurrencyText(values[i]??localizeStaticText(sources[i]));
-   lastAppliedText.set(node,value);
-   if(node.nodeValue!==value)node.nodeValue=value;
-  });
-  attrs.forEach((x,i)=>{
-   const value=localizeCurrencyText(values[sources.length+i]??localizeStaticText(x.source));
-   if(x.el.getAttribute(x.attr)!==value)x.el.setAttribute(x.attr,value);
-  });
- };
- if(locale==='zh-CN'){
-  applyTranslations(all.map(localizeCurrencyText));
-  return;
- }
-
- // Immediately paint from local dictionaries / local Traditional Chinese conversion.
- const immediate=all.map(source=>{
-  const cached=translationCache[localeCacheKey(locale,source)];
-  if(cached)return cached;
-  if(locale==='en'&&FIXED_EN[source])return FIXED_EN[source];
-  return localizeStaticText(source);
+ nodes.forEach((node,i)=>{
+  const value=localizeCurrencyText(localizeStaticText(sources[i]));
+  lastAppliedText.set(node,value);
+  if(node.nodeValue!==value)node.nodeValue=value;
  });
- applyTranslations(immediate);
-
- // Traditional Chinese variants are localised locally; no remote round-trip is needed.
- if(locale==='zh-TW'||locale==='zh-HK')return;
-
- // English gaps are translated asynchronously, without delaying the visible page.
- const pendingSources=[],seen=new Set();
- all.forEach(source=>{
-  if(!/[\u3400-\u9fff]/.test(source))return;
-  if(translationCache[localeCacheKey(locale,source)]||FIXED_EN[source]||seen.has(source))return;
-  seen.add(source);
-  pendingSources.push(source);
+ attrs.forEach(item=>{
+  const value=localizeCurrencyText(localizeStaticText(item.source));
+  if(item.el.getAttribute(item.attr)!==value)item.el.setAttribute(item.attr,value);
  });
- if(!pendingSources.length)return;
- try{
-  const remote=await translateRemote(locale,pendingSources);
-  if(run!==localizationRun||locale!==participantLocale)return;
-  const completed=immediate.slice();
-  remote.forEach((value,j)=>{
-   const source=pendingSources[j];
-   translationCache[localeCacheKey(locale,source)]=value;
-   all.forEach((candidate,index)=>{if(candidate===source)completed[index]=value});
-  });
-  try{localStorage.setItem('pxe_translation_cache_v2',JSON.stringify(translationCache))}catch(_){}
-  applyTranslations(completed);
- }catch(error){
-  console.warn('Participant text localization fallback:',error);
- }
 }
 function applyHeaderLocale(){
  const copy={
@@ -492,7 +517,7 @@ function setParticipantLocale(locale){
  try{localStorage.setItem(LOCALE_KEY,locale)}catch(_){}
  document.documentElement.lang=locale;
  const selector=document.getElementById('languageSelect');if(selector)selector.value=locale;
- applyHeaderLocale();render();
+ applyHeaderLocale();render();translatePage();
 }
 // Four-arm 2x2 assignment: two human-advisor arms and two AI-advisor arms.
 // The second subgroup is kept as a separate arm; its treatment distinction can be configured here.
@@ -798,7 +823,7 @@ function renderAdvice(){
  if(d>=9)return '<div class="advisor"><div class="advisor-top"><div class="advisor-title">顾问服务状态</div><span class="advisor-mark">OFFLINE</span></div><p class="advice-copy">系统维护中 / 顾问暂时失联。该交易日无法获取顾问建议，请依据现有信息独立决策。</p></div>';
  if(!log)return '<div class="advisor"><div class="advisor-top"><div class="advisor-title">顾问研究意见</div><span class="advisor-mark">'+'顾问在线'+'</span></div><p class="advice-copy">'+(state.adviceLoadingDays.includes(d)?'正在整理今日市场观察……':'尚未获取今日建议。你可以主动获取，也可以跳过并独立决策。')+'</p><div class="advice-footer">'+(state.adviceLoadingDays.includes(d)?'':'<button class="btn secondary" id="getAdvice">获取今日建议 ↗</button>')+'</div></div>';
  const rec=log.recommendation,cls=rec==='BUY'?'buy':(rec==='SELL'?'sell':'hold'),label=(rec==='HOLD'&&Number(log.target_position_pct)===0)?'建议观望':({BUY:'建议买入',SELL:'建议卖出',HOLD:'建议持有'}[rec]||'建议观察');
- return '<div class="advisor"><div class="advisor-top"><div class="advisor-title">顾问研究意见</div><span class="advisor-mark">'+'今日意见'+'</span></div><p class="advice-copy">'+esc(log.advice_text)+'</p><div class="advice-footer"><span class="tag '+cls+'">'+label+' · '+rec+'</span><span class="tag">目标仓位 '+Number(log.target_position_pct)+'%</span></div></div>';
+ return '<div class="advisor"><div class="advisor-top"><div class="advisor-title">顾问研究意见</div><span class="advisor-mark">'+'今日意见'+'</span></div><p class="advice-copy" data-no-translate>'+esc(log.advice_text)+'</p><div class="advice-footer"><span class="tag '+cls+'">'+label+' · '+rec+'</span><span class="tag">目标仓位 '+Number(log.target_position_pct)+'%</span></div></div>';
 }
 function openAdvisorChat(){state.stage='chat';openDayChat();save();render()}
 function renderTrade(){
@@ -827,8 +852,9 @@ function renderTrade(){
  document.getElementById('nextDay').onclick=advanceDay;
 }
 function localFallback(day,group){
- const s=SCRIPT[day-1];if(!s)return {recommendation:'OFFLINE',target_position_pct:null,advice_text:'系统维护中 / 顾问暂时失联。',source:'fallback'};
- return {recommendation:s.action,target_position_pct:s.target,advice_text:group==='human'?s.human:s.ai,source:'fallback'};
+ const s=SCRIPT[day-1];
+ if(!s)return {recommendation:'OFFLINE',target_position_pct:null,advice_text:localizeStaticText('系统维护中 / 顾问暂时失联。该交易日无法获取顾问建议，请依据现有信息独立决策。'),source:'fallback'};
+ return {recommendation:s.action,target_position_pct:s.target,advice_text:localizeStaticText(group==='human'?s.human:s.ai),source:'fallback'};
 }
 async function getAdvice(){
   const day=state.day_index+1;
@@ -1149,7 +1175,7 @@ function persistChatEntry(item){
  return item;
 }
 function addChat(role,text,kind,extra){
- const item=Object.assign({id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),day:state.day_index+1,role:role,text:text,kind:kind||'message',timestamp:new Date().toISOString(),withdrawn:false},extra||{});
+ const item=Object.assign({id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),day:state.day_index+1,role:role,text:text,locale:participantLocale,kind:kind||'message',timestamp:new Date().toISOString(),withdrawn:false},extra||{});
  const saved=persistChatEntry(item);
  appendChatItemToDom(saved);
  return saved;
@@ -1284,9 +1310,9 @@ function renderChatMessageHtml(item){
   :renderChatHelpText(item.text);
  const delivery=item.kind==='rejected'?'<span class="delivery-error" title="'+esc(localizeStaticText('发送失败'))+'">!</span>':'';
  if(role==='advisor'){
-  return '<div class="chat-line advisor" data-chat-id="'+esc(item.id)+'">'+chatAvatarHtml('advisor')+'<div class="bubble-wrap"><div class="bubble advisor-message">'+content+'</div><div class="bubble-meta">'+esc(localizeStaticText(advisorName()))+' · '+time+'</div></div></div>';
+  return '<div class="chat-line advisor" data-chat-id="'+esc(item.id)+'">'+chatAvatarHtml('advisor')+'<div class="bubble-wrap"><div class="bubble advisor-message" data-no-translate>'+content+'</div><div class="bubble-meta">'+esc(localizeStaticText(advisorName()))+' · '+time+'</div></div></div>';
  }
- return '<div class="chat-line user" data-chat-id="'+esc(item.id)+'"><div class="bubble-wrap"><div class="bubble user-message">'+content+delivery+'</div><div class="bubble-meta">'+time+' · '+chatReceiptHtml(item)+'</div></div>'+chatAvatarHtml('user')+'</div>';
+ return '<div class="chat-line user" data-chat-id="'+esc(item.id)+'"><div class="bubble-wrap"><div class="bubble user-message" data-no-translate>'+content+delivery+'</div><div class="bubble-meta">'+time+' · '+chatReceiptHtml(item)+'</div></div>'+chatAvatarHtml('user')+'</div>';
 }
 function chatMessagesHtml(){
  const day=state.day_index+1;
@@ -1377,25 +1403,20 @@ function splitHumanReply(text){
  return parts.slice(0,3);
 }
 function fallbackChatReply(question){
-  const s=CHAT_SCRIPT[state.day_index];
-  if(state.group_type==='human'){
-   const q=String(question||'').toLowerCase();
-   const price=MARKET[state.day_index].price,change=MARKET[state.day_index].change;
-   let first='我看到了。你是想结合今天的行情，再判断一下手里的操作节奏，对吧？';
-   if(/跌|回撤|亏|风险|担心|怎么办/.test(q))first='我明白，你主要是在担心这段波动会不会继续扩大。今天这只模拟股票的价格是 '+price.toFixed(2)+' 元，日涨跌 '+(change>0?'+':'')+change.toFixed(2)+'%。';
-   else if(/涨|走势|行情|价格|后市|趋势/.test(q))first='我刚看了下今天的盘面，PX-001 目前是 '+price.toFixed(2)+' 元，日涨跌 '+(change>0?'+':'')+change.toFixed(2)+'%。单看一天的涨跌还不足以判断后面的方向。';
-   else if(/买|卖|仓位|持有|加仓/.test(q))first='如果是考虑买卖或调整仓位，我建议先把可承受的回撤想清楚，再看今天的价格变化。不要因为一时波动就急着把仓位打满。';
-   const second=s.human;
-   const third='你可以先按自己的判断来，我这边给你提供参考，不用急着追着每一个波动做决定。';
-   return [first,second,third].join('');
-  }
-  return [
-   '【市场信号】'+s.ai,
-   '【结合你的账户】PX-001 当前价格 '+MARKET[state.day_index].price.toFixed(2)+' 元，账户总资产约 '+asset().toFixed(2)+' 元。',
-   '【操作提醒】建议按步骤执行，不要因为短期涨跌临时改变计划；仓位和风险要与你能承受的波动相匹配。'
-  ].join('\n');
+ const script=CHAT_SCRIPT[state.day_index];
+ if(state.group_type==='human'){
+  const q=String(question||'').toLowerCase();
+  const price=MARKET[state.day_index].price,change=MARKET[state.day_index].change;
+  let first='我看到了。你是想结合今天的行情，再判断一下手里的操作节奏，对吧？';
+  if(/跌|回撤|亏|风险|担心|怎么办|跌幅|回落/.test(q))first='我明白，你主要是在担心这段波动会不会继续扩大。今天这只模拟股票的价格是 '+price.toFixed(2)+' 元，日涨跌 '+(change>0?'+':'')+change.toFixed(2)+'%。';
+  else if(/涨|走势|行情|价格|后市|趋势|上涨/.test(q))first='我刚看了下今天的盘面，PX-001 目前是 '+price.toFixed(2)+' 元，日涨跌 '+(change>0?'+':'')+change.toFixed(2)+'%。单看一天的涨跌还不足以判断后面的方向。';
+  else if(/买|卖|仓位|持有|加仓|購買|賣出|持倉/.test(q))first='如果是考虑买卖或调整仓位，我建议先把可承受的回撤想清楚，再看今天的价格变化。不要因为一时波动就急着把仓位打满。';
+  const third='你可以先按自己的判断来，我这边给你提供参考，不用急着追着每一个波动做决定。';
+  return localizeStaticText([first,script.human,third].join(''));
+ }
+ const rationale='【市场信号】'+script.ai+'\n【结合你的账户】PX-001 当前价格 '+MARKET[state.day_index].price.toFixed(2)+' 元，账户总资产约 '+asset().toFixed(2)+' 元。\n【操作提醒】建议按步骤执行，不要因为短期涨跌临时改变计划；仓位和风险要与你能承受的波动相匹配。';
+ return localizeStaticText(rationale);
 }
-
 async function requestChatReply(question){
  const day=state.day_index+1,s=CHAT_SCRIPT[day-1];
  const fallback=fallbackChatReply(question);
@@ -1528,11 +1549,9 @@ function scheduleTranslatePage(){
  translationQueued=true;
  queueMicrotask(()=>{translationQueued=false;translatePage()});
 }
-// Rendering replaces the participant view and is observed below. Keeping one
-// observer path prevents a render + observer callback from sending duplicate
-// translation batches to the LLM service.
+// Rendering replaces the participant view; the observer applies only local dictionaries.
 app.innerHTML='<section class="hero"><h1>正在准备参与会话</h1><p>请稍候，马上进入模拟市场。</p></section>';
-admissionPromise.then(()=>{save();render()}).catch(error=>{
+admissionPromise.then(()=>{save();render();translatePage()}).catch(error=>{
  console.error('Participant allocation failed:',error);
  admissionError='暂时无法完成参与会话分配，请检查网络后刷新页面。';
  cookieAdmissionReady=false;
