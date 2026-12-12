@@ -919,6 +919,21 @@ async function startSecondParticipation(){
   const baseId=baseParticipantId||state.base_subject_id||state.subject_id;
   const groupCode=await requestServerRepeatGroupAssignment(baseId);
   const subjectId=baseId+'-2';
+  const previousCookies={base:readCookie('pxe_base_participant_id'),number:readCookie('pxe_participation_number'),subject:readCookie('pxe_participant_id'),group:readCookie('pxe_group_code'),paired:readCookie('pxe_assignment_subject_id')};
+  writeCookie('pxe_base_participant_id',baseId);
+  writeCookie('pxe_participation_number','2');
+  writeCookie('pxe_participant_id',subjectId);
+  writeCookie('pxe_group_code',groupCode);
+  writeCookie('pxe_assignment_subject_id',subjectId);
+  const cookiesSaved=readCookie('pxe_base_participant_id')===baseId&&readCookie('pxe_participation_number')==='2'&&readCookie('pxe_participant_id')===subjectId&&readCookie('pxe_group_code')===groupCode&&readCookie('pxe_assignment_subject_id')===subjectId;
+  if(!cookiesSaved){
+   writeCookie('pxe_base_participant_id',previousCookies.base||baseId);
+   writeCookie('pxe_participation_number',previousCookies.number||'1');
+   writeCookie('pxe_participant_id',previousCookies.subject||baseId);
+   writeCookie('pxe_group_code',previousCookies.group||state.group_code);
+   writeCookie('pxe_assignment_subject_id',previousCookies.paired||baseId);
+   throw new Error('浏览器未能保存第二次参与会话，请允许 Cookie 后重试。');
+  }
   const nextState=structuredClone(DEFAULT_STATE);
   nextState.stage='brief';
   nextState.subject_id=subjectId;
@@ -929,21 +944,10 @@ async function startSecondParticipation(){
   state=nextState;
   participationNumber=2;
   baseParticipantId=baseId;
+  cookieAdmissionReady=true;
   chatHistory=[];
   window.chatHistory=chatHistory;
   state.chatHistory=chatHistory;
-  writeCookie('pxe_base_participant_id',baseId);
-  writeCookie('pxe_participation_number','2');
-  writeCookie('pxe_participant_id',subjectId);
-  writeCookie('pxe_group_code',groupCode);
-  writeCookie('pxe_assignment_subject_id',subjectId);
-  cookieAdmissionReady=
-   readCookie('pxe_base_participant_id')===baseId&&
-   readCookie('pxe_participation_number')==='2'&&
-   readCookie('pxe_participant_id')===subjectId&&
-   readCookie('pxe_group_code')===groupCode&&
-   readCookie('pxe_assignment_subject_id')===subjectId;
-  if(!cookieAdmissionReady)throw new Error('浏览器未能保存第二次参与会话，请允许 Cookie 后刷新页面。');
   save();render();
  }catch(error){
   if(button){button.disabled=false;button.textContent='再次参与'}
