@@ -330,7 +330,7 @@ function showDetail(id){
  $('detailTitle').textContent='被试详情 · '+r.subject_id;
  const localeLabels={'zh-TW':'繁體中文（台灣）','zh-HK':'繁體中文（香港）','zh-CN':'简体中文','en':'English'};
  const participation=Number(r.participation_number||1);
- $('detailMeta').textContent=code+' · '+advisor+' · 第 '+participation+' 次参与 · 基础编号 '+(r.base_subject_id||r.subject_id)+' · 参与语言 '+(localeLabels[r.locale]||'简体中文（旧记录）')+' · 提交时间 '+(r.created_at?new Date(r.created_at).toLocaleString('zh-CN'):'未知');
+ $('detailMeta').textContent=code+' · '+advisor+' · 第 '+participation+' 次参与 · 基础编号 '+(r.base_subject_id||r.subject_id)+' · 参与语言 '+(r.locale?(localeLabels[r.locale]||r.locale):'历史记录·语言未记录')+' · 提交时间 '+(r.created_at?new Date(r.created_at).toLocaleString('zh-CN'):'未知');
  $('tradeDetail').textContent=JSON.stringify({subject_id:r.subject_id,base_subject_id:r.base_subject_id||r.subject_id,participation_number:participation,group_code:code,group_type:r.group_type,daily_trades:days,final_cash:r.final_cash,final_shares:r.final_shares,final_assets:r.final_assets},null,2);
  $('adviceDetail').textContent=JSON.stringify({advice_log:adv},null,2);
  const chat=parseJSON(r.chat_log);$('chatDetail').textContent=JSON.stringify(Array.isArray(chat)?chat:[],null,2);
