@@ -34,7 +34,7 @@
   <div class="card chartcard"><h3>四组信任感知</h3><div class="sub">能力、仁慈、诚信均值（1–7 分）</div><div class="chartwrap"><canvas id="trustChart"></canvas></div></div>
  </section>
  <section class="card stats-card"><div class="section-head"><div><h2>人类顾问 vs AI：责任转移的 χ² 独立性检验</h2><div class="sub">以责任转移均值相对量表中点 4 分分类：低于中点（&lt;4）、等于中点（=4）、高于中点（&gt;4）</div></div></div><div id="chiSummary" class="stats-note">等待数据加载……</div><div class="table-scroll"><table class="stat-table"><thead><tr><th>顾问类型</th><th>低于中点</th><th>等于中点</th><th>高于中点</th><th>合计</th></tr></thead><tbody id="chiTable"><tr><td colspan="5" class="empty">等待数据</td></tr></tbody></table></div><div id="chiNotes" class="stat-note">χ² 检验衡量组别与责任转移类别是否有关联；Cramér's V 用于描述关联强度。</div></section>
- <section class="card tablecard"><div class="section-head"><div><h2>参与者数据</h2><div class="sub">异常样本仍保留在原始记录中，但不参与图表、均值与 χ² 计算；删除操作不可恢复</div></div><input id="searchInput" class="search" placeholder="按被试编号筛选…"></div><div class="table-scroll"><table><thead><tr><th>Cookie 被试编号</th><th>四组编号</th><th>顾问类型</th><th>责任转移</th><th>能力</th><th>仁慈</th><th>诚信</th><th>未来信任</th><th>操纵检验</th><th>最终资产</th><th>提交时间</th><th>样本状态</th><th>详情与管理</th></tr></thead><tbody id="dataRows"><tr><td colspan="13" class="empty">尚未加载数据</td></tr></tbody></table></div><div id="rowCount" class="status"></div></section>
+ <section class="card tablecard"><div class="section-head"><div><h2>参与者数据</h2><div class="sub">异常样本仍保留在原始记录中，但不参与图表、均值与 χ² 计算；删除操作不可恢复。重复参与记录按基础编号配对。</div></div><div class="row" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><select id="analysisParticipationFilter" class="search" style="min-width:190px"><option value="1" selected>统计范围：仅第一次</option><option value="2">统计范围：仅第二次</option><option value="all">统计范围：全部参与记录</option></select><input id="searchInput" class="search" placeholder="按被试编号或基础编号筛选…"></div></div><div class="table-scroll"><table><thead><tr><th>Cookie 被试编号</th><th>四组编号</th><th>顾问类型</th><th>责任转移</th><th>能力</th><th>仁慈</th><th>诚信</th><th>未来信任</th><th>操纵检验</th><th>最终资产</th><th>提交时间</th><th>样本状态</th><th>详情与管理</th></tr></thead><tbody id="dataRows"><tr><td colspan="13" class="empty">尚未加载数据</td></tr></tbody></table></div><div id="rowCount" class="status"></div></section>
  <section class="card tablecard"><div class="section-head"><div><h2>被试自由建议</h2><div class="sub">问卷结束时主动填写的意见与建议；点击记录可跳转至对应被试详情</div></div><span class="pill" id="suggestionCount">等待数据</span></div><div class="table-scroll"><table style="min-width:760px"><thead><tr><th>Cookie 被试编号</th><th>实验组</th><th>顾问类型</th><th>自由建议</th><th>提交时间</th></tr></thead><tbody id="suggestionRows"><tr><td colspan="5" class="empty">尚未加载数据</td></tr></tbody></table></div></section>
 <section class="card detail" id="detailPanel"><div class="section-head"><div><h2 id="detailTitle">被试详情</h2><div class="sub" id="detailMeta"></div></div><button class="btn secondary" id="closeDetail">关闭详情</button></div><div class="detail-grid"><div><h3>每日交易记录</h3><pre id="tradeDetail"></pre></div><div><h3>顾问建议日志</h3><pre id="adviceDetail"></pre></div><div><h3>完整聊天记录（含撤回事件）</h3><pre id="chatDetail"></pre></div><div><h3>被试自由建议</h3><pre id="suggestionDetail"></pre></div></div></section>
  <div class="footer-note">访问控制已启用：匿名被试端仅有提交权限；读取实验记录需要 Supabase Auth 登录，并且账户的 app_metadata.role 必须为 admin。请勿将管理员账号交给参与者使用。</div>
@@ -129,6 +129,13 @@ supabaseClient.auth.onAuthStateChange((event)=>{
  }
 })();
 $('refreshBtn').onclick=loadData;
+$('analysisParticipationFilter').addEventListener('change',()=>{
+ applyAnalysisScope();
+ renderCharts();renderChiSquare();
+ if($('analysisParticipationFilter').value==='all'){
+  $('chiNotes').textContent+=' 当前同时纳入同一基础编号的第一次和第二次记录；这些记录并非独立个体，不应将此视图作为独立样本推断的主结果。';
+ }
+});
 $('deepseekTestBtn').onclick=async()=>{
  const button=$('deepseekTestBtn'),status=$('deepseekTestStatus');
  button.disabled=true;status.className='status';status.textContent='正在通过服务端向 DeepSeek 发送最小测试请求……';
@@ -257,17 +264,22 @@ async function fetchAll(){
  }
  return rows;
 }
+function applyAnalysisScope(){
+ const mode=$('analysisParticipationFilter')?.value||'1';
+ analysisRows=allRows.filter(r=>!r.is_excluded&&(mode==='all'||Number(r.participation_number||1)===Number(mode)));
+ $('totalCount').textContent=analysisRows.length;
+ $('excludedCount').textContent=allRows.filter(r=>r.is_excluded).length;
+ GROUP_CODES.forEach(code=>{$(code.toLowerCase()+'Count').textContent=groupRows(code).length});
+ const label=mode==='1'?'第一次参与':(mode==='2'?'第二次参与':'全部参与记录');
+ $('loadStatus').textContent='数据加载完成 · 原始记录 '+allRows.length+' 条 · 当前统计范围：'+label+'（'+analysisRows.length+' 条）· 异常排除 '+allRows.filter(r=>r.is_excluded).length+' 条';
+}
 async function loadData(){
  $('loadStatus').textContent='正在从 Supabase 分页读取全部记录……';$('refreshBtn').disabled=true;
  try{
   allRows=await fetchAll();
-  analysisRows=allRows.filter(r=>!r.is_excluded);
-  $('totalCount').textContent=analysisRows.length;
-  $('excludedCount').textContent=allRows.length-analysisRows.length;
-  GROUP_CODES.forEach(code=>{$(code.toLowerCase()+'Count').textContent=groupRows(code).length});
+  applyAnalysisScope();
   $('lastSubmit').textContent=allRows[0]?.created_at?new Date(allRows[0].created_at).toLocaleString('zh-CN'):'暂无';
   $('loadedAt').textContent='最近刷新：'+new Date().toLocaleString('zh-CN');
-  $('loadStatus').textContent='数据加载完成 · '+allRows.length+' 条记录，其中 '+analysisRows.length+' 条纳入统计、'+(allRows.length-analysisRows.length)+' 条异常排除 · G1–G4 四组';
   renderCharts();renderChiSquare();renderRows();renderSuggestions();
  }catch(e){
   $('loadStatus').textContent=networkErrorText('读取实验数据失败（'+SUPABASE_URL+'/rest/v1/experiment_data）',e);
@@ -277,7 +289,7 @@ async function loadData(){
 }
 function renderRows(){
  const q=$('searchInput').value.trim().toLowerCase();
- const rows=allRows.filter(r=>String(r.subject_id||'').toLowerCase().includes(q)||rowGroupCode(r).toLowerCase().includes(q)||String(r.participant_suggestion||'').toLowerCase().includes(q)||String(r.exclusion_reason||'').toLowerCase().includes(q));
+ const rows=allRows.filter(r=>String(r.subject_id||'').toLowerCase().includes(q)||String(r.base_subject_id||'').toLowerCase().includes(q)||rowGroupCode(r).toLowerCase().includes(q)||String(r.participant_suggestion||'').toLowerCase().includes(q)||String(r.exclusion_reason||'').toLowerCase().includes(q));
  $('rowCount').textContent='显示 '+rows.length+' / '+allRows.length+' 条记录';
  if(!rows.length){$('dataRows').innerHTML='<tr><td colspan="13" class="empty">没有匹配记录</td></tr>';return}
  $('dataRows').innerHTML=rows.map(r=>{
@@ -285,7 +297,9 @@ function renderRows(){
   const excluded=!!r.is_excluded;
   const flag=excluded?'<span class="sample-flag excluded" title="'+esc(r.exclusion_reason||'已被排除出统计')+'">异常 · 不纳入统计</span>':'<span class="sample-flag included">正常 · 纳入统计</span>';
   const actions='<div class="row-actions"><button class="row-action '+(excluded?'restore':'exclude')+'" data-action="toggle">'+(excluded?'恢复纳入':'标记异常')+'</button><button class="row-action delete" data-action="delete">删除</button></div>';
-  return '<tr data-id="'+esc(r.id)+'"><td><strong>'+esc(r.subject_id)+'</strong></td><td><span class="group-code">'+esc(code)+'</span></td><td><span class="group '+esc(r.group_type)+'">'+advisor+'</span></td><td>'+fmt(r.responsibility_shift_mean)+'</td><td>'+fmt(r.trust_ability_mean)+'</td><td>'+fmt(r.trust_benevolence_mean)+'</td><td>'+fmt(r.trust_integrity_mean)+'</td><td>'+fmt(r.future_trust_mean)+'</td><td>'+esc(r.manipulation_check||'—')+'</td><td>'+(r.final_assets==null?'—':'¥'+Number(r.final_assets).toLocaleString('zh-CN',{maximumFractionDigits:2}))+'</td><td>'+esc(r.created_at?new Date(r.created_at).toLocaleString('zh-CN'):'—')+'</td><td>'+flag+'</td><td><span class="view" data-action="detail">查看详情</span>'+actions+'</td></tr>';
+  const participation=Number(r.participation_number||1);
+  const identity='<strong>'+esc(r.subject_id)+'</strong><small style="display:block;color:#8499b3;margin-top:3px">第 '+participation+' 次 · 基础编号 '+esc(r.base_subject_id||r.subject_id)+'</small>';
+  return '<tr data-id="'+esc(r.id)+'"><td>'+identity+'</td><td><span class="group-code">'+esc(code)+'</span></td><td><span class="group '+esc(r.group_type)+'">'+advisor+'</span></td><td>'+fmt(r.responsibility_shift_mean)+'</td><td>'+fmt(r.trust_ability_mean)+'</td><td>'+fmt(r.trust_benevolence_mean)+'</td><td>'+fmt(r.trust_integrity_mean)+'</td><td>'+fmt(r.future_trust_mean)+'</td><td>'+esc(r.manipulation_check||'—')+'</td><td>'+(r.final_assets==null?'—':'¥'+Number(r.final_assets).toLocaleString('zh-CN',{maximumFractionDigits:2}))+'</td><td>'+esc(r.created_at?new Date(r.created_at).toLocaleString('zh-CN'):'—')+'</td><td>'+flag+'</td><td><span class="view" data-action="detail">查看详情</span>'+actions+'</td></tr>';
  }).join('');
  document.querySelectorAll('#dataRows tr[data-id]').forEach(tr=>{
   tr.addEventListener('click',()=>showDetail(tr.dataset.id));
@@ -315,8 +329,9 @@ function showDetail(id){
  const code=rowGroupCode(r),advisor=r.group_type==='human'?'人类顾问':'AI 系统';
  $('detailTitle').textContent='被试详情 · '+r.subject_id;
  const localeLabels={'zh-TW':'繁體中文（台灣）','zh-HK':'繁體中文（香港）','zh-CN':'简体中文','en':'English'};
- $('detailMeta').textContent=code+' · '+advisor+' · 参与语言 '+(localeLabels[r.locale]||'简体中文（旧记录）')+' · 提交时间 '+(r.created_at?new Date(r.created_at).toLocaleString('zh-CN'):'未知');
- $('tradeDetail').textContent=JSON.stringify({group_code:code,group_type:r.group_type,daily_trades:days,final_cash:r.final_cash,final_shares:r.final_shares,final_assets:r.final_assets},null,2);
+ const participation=Number(r.participation_number||1);
+ $('detailMeta').textContent=code+' · '+advisor+' · 第 '+participation+' 次参与 · 基础编号 '+(r.base_subject_id||r.subject_id)+' · 参与语言 '+(localeLabels[r.locale]||'简体中文（旧记录）')+' · 提交时间 '+(r.created_at?new Date(r.created_at).toLocaleString('zh-CN'):'未知');
+ $('tradeDetail').textContent=JSON.stringify({subject_id:r.subject_id,base_subject_id:r.base_subject_id||r.subject_id,participation_number:participation,group_code:code,group_type:r.group_type,daily_trades:days,final_cash:r.final_cash,final_shares:r.final_shares,final_assets:r.final_assets},null,2);
  $('adviceDetail').textContent=JSON.stringify({advice_log:adv},null,2);
  const chat=parseJSON(r.chat_log);$('chatDetail').textContent=JSON.stringify(Array.isArray(chat)?chat:[],null,2);
  $('suggestionDetail').textContent=String(r.participant_suggestion||'（未填写）');
@@ -354,7 +369,7 @@ async function deleteSample(id){
 function csvCell(v){let s=typeof v==='object'&&v!==null?JSON.stringify(v):String(v??'');if(/^[\s]*[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
 function exportCSV(){
  if(!allRows.length){alert('当前没有可导出的数据。');return}
- const cols=['subject_id','group_code','group_type','locale','is_excluded','exclusion_reason','excluded_at','excluded_by','participant_suggestion','daily_trades','chat_log','liability_self_percent','liability_advisor_percent','liability_market_percent','responsibility_shift_mean','trust_ability_mean','trust_benevolence_mean','trust_integrity_mean','future_trust_mean','manipulation_check','raw_answers','final_cash','final_shares','final_assets','created_at'];
+ const cols=['subject_id','base_subject_id','participation_number','group_code','group_type','locale','is_excluded','exclusion_reason','excluded_at','excluded_by','participant_suggestion','daily_trades','chat_log','liability_self_percent','liability_advisor_percent','liability_market_percent','responsibility_shift_mean','trust_ability_mean','trust_benevolence_mean','trust_integrity_mean','future_trust_mean','manipulation_check','raw_answers','final_cash','final_shares','final_assets','created_at'];
  const lines=[cols.map(csvCell).join(',')];for(const r of allRows)lines.push(cols.map(k=>csvCell(r[k])).join(','));
  const blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download='PychoExp_experiment_data_'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
