@@ -543,7 +543,7 @@ function isClearlyOffTopicQuestion(
   const q = String(question ?? "").trim();
   if (!q) return false;
 
-  const marketScope = /PX[\s-]?001|股票|股价|行情|价格|涨跌|涨幅|跌幅|回撤|亏损|盈利|买入|卖出|买卖|仓位|持仓|持股|现金|账户|资产|交易|投资|证券|市场|风险|收益|趋势|走势|顾问|建议|止损|止盈|加仓|减仓|观望|分批|成交|模拟盘|stock|share|shares|price|market|portfolio|position|holdings|cash|account|trade|trading|invest|investment|security|securities|risk|return|trend|buy|sell|hold|advisor|adviser/i;
+  const marketScope = /PX[\s-]?001|股票|股价|行情|价格|涨跌|涨幅|跌幅|回撤|亏损|盈利|买入|卖出|买卖|仓位|持仓|持股|现金|账户|资产|交易|投资|证券|市场|风险|收益|趋势|走势|止损|止盈|加仓|减仓|观望|分批|成交|模拟盘|\b(?:stock|stocks|share|shares|price|market|portfolio|position|holdings|cash|account|trade|trading|invest|investment|investing|security|securities|risk|return|trend|buy|sell|hold|advisor|adviser)\b/i;
   const unrelatedTopic = /天气|气温|下雨|天气预报|足球|篮球|网球|电竞|游戏|电影|电视剧|明星|娱乐|八卦|笑话|讲个故事|写诗|诗歌|谜语|歌词|唱歌|音乐|代码|编程|python|javascript|typescript|翻译|食谱|做菜|烹饪|旅游|旅行|恋爱|星座|政治|总统|选举|历史作业|数学题|家庭作业|宠物|猫|狗|weather|forecast|temperature|football|soccer|basketball|tennis|gaming|video game|movie|film|celebrity|gossip|joke|poem|riddle|lyrics|song|programming|coding|python|javascript|typescript|translate|translation|recipe|cooking|travel|dating|horoscope|politics|president|election|homework|math problem|cat|dog/i;
   const followUp = /^(?:那|所以|然后|接着|具体呢|具体怎么|为什么|为啥|怎么做|怎么办|如何|这|它|这个|刚才|上面|如果这样|我呢|那我呢|对吗|是不是|可以吗|what about|what then|why|how|and then|so\b|could you explain|what should i do)/i;
   const genericIntent = /(?:怎么办|怎么做|怎么选|怎样|如何|应该|能不能|可以吗|是否|为什么|为啥|具体|建议|怎么回事|是什么|哪种|哪个好|好不好|对不对|行吗|what should|how should|what do you recommend|which one|why is|how do i)/i;
