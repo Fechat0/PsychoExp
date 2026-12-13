@@ -441,7 +441,7 @@ async function polishRationaleOnly(apiKey:string,group:GroupType,day:number,fixe
 function stripHumanAdvisorNamePrefix(text: string): string {
   let clean = String(text ?? "").trim();
   clean = clean.replace(
-    /^(?:[\s*#>“”‘’「」『』"'【】]*)?(?:陈老师|陳老師|顧問|顾问|Mr\.?\s*Chen|Advisor)(?:[\s*#>“”‘’「」『』"'【】]*)\s*[：:]\s*/iu,
+    /^\s*(?:\*{1,2}|__)?\s*(?:陈老师|陳老師|顧問|顾问|Mr\.?\s*Chen|Advisor)\s*[：:]\s*(?:\*{1,2}|__)?\s*/iu,
     "",
   );
   clean = clean.replace(
