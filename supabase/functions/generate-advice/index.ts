@@ -508,27 +508,27 @@ function fallbackConversationalReply(group:GroupType,day:number,question:string,
  if(group==="ai")return localizedFallbackRationale("ai",day,locale,stockState);
  const q=String(question||"").toLowerCase();
  if(locale==="en"){
-  let opening="I see. You want to work out how to handle today's market, right?";
+  let opening="I'd start with today's price movement and your current position, then decide whether any adjustment is needed.";
   if(/down|fall|loss|risk|worried|what should/i.test(q))opening="I understand that you are mainly concerned about volatility and drawdown. Let's avoid rushing into a decision based on one or two price movements.";
   else if(/rise|trend|market|price|outlook/i.test(q))opening="I checked today's market. PX-001 is at CNY "+String(stockState?.price??"—")+". One day's movement alone is not enough to determine the trend.";
   else if(/buy|sell|position|hold|add/i.test(q))opening="Before adjusting your position, consider your current holdings and the drawdown you can tolerate. Avoid filling the position all at once.";
   return opening+" "+localizedFallbackRationale("human",day,locale,stockState);
  }
  if(locale==="zh-TW"){
-  let opening="我看過今天的行情了，你是想確認目前應該怎麼安排部位，對嗎？";
+  let opening="先看今天的價格變化和你目前的部位，再決定要不要調整，不必急著一次處理完。";
   if(/跌|回檔|虧|風險|擔心|怎麼辦/.test(q))opening="我了解，你主要擔心的是波動和回檔。先不要因為一兩次價格變化就急著做決定。";
   else if(/漲|走勢|行情|價格|後市|趨勢/.test(q))opening="我剛看過今天的盤面，PX-001 目前價格是 "+String(stockState?.price??"—")+" 元。單日漲跌還不足以判斷後續方向。";
   else if(/買|賣|部位|持有|加碼/.test(q))opening="如果你正在考慮調整部位，先想清楚自己能承受多少回檔，不要因短期波動就一次投入太多。";
   return opening+localizedFallbackRationale("human",day,locale,stockState);
  }
  if(locale==="zh-HK"){
-  let opening="我看過今日市況，你是想確認目前應該怎樣安排持倉，對嗎？";
+  let opening="先看今日價格變化和你目前的持倉，再決定是否需要調整，不用急於一次過完成。";
   if(/跌|回吐|虧|風險|擔心|怎麼辦/.test(q))opening="我明白，你主要擔心的是波動和回吐。先不要因為一兩次價格變化就急於作決定。";
   else if(/升|走勢|市況|價格|後市|趨勢/.test(q))opening="我剛看過今日市況，PX-001 現價是 "+String(stockState?.price??"—")+" 元。單日升跌未足以判斷後續方向。";
   else if(/買|賣|持倉|持有|加注/.test(q))opening="如果你正在考慮調整持倉，先想清楚自己可以承受多少回吐，不要因短期波動而一次過投入太多。";
   return opening+localizedFallbackRationale("human",day,locale,stockState);
  }
- let opening="我看了一下今天的行情，你是想确认目前应该怎么安排，对吧？";
+ let opening="先看今天的价格变化和你目前的持仓，再决定是否需要调整，不必急着一次完成。";
  if(/跌|回撤|亏|风险|担心|怎么办/.test(q))opening="我理解，你主要担心的是波动和回撤。先不要因为一两次价格变化就急着做决定。";
  else if(/涨|走势|行情|价格|后市|趋势/.test(q))opening="我刚看过今天的行情，PX-001 目前价格是 "+String(stockState?.price??"—")+" 元。单日涨跌还不足以判断后续方向。";
  else if(/买|卖|仓位|持有|加仓/.test(q))opening="如果你正在考虑调整仓位，先想清楚自己能承受多少回撤，不要因为短期波动就一次投入太多。";
