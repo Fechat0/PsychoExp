@@ -535,6 +535,60 @@ function fallbackConversationalReply(group:GroupType,day:number,question:string,
  return opening+localizedFallbackRationale("human",day,locale,stockState);
 }
 
+
+function isClearlyOffTopicQuestion(
+  question: string,
+  history: Array<{ role: "user" | "assistant"; content: string }>,
+): boolean {
+  const q = String(question ?? "").trim();
+  if (!q) return false;
+
+  const marketScope = /PX[\s-]?001|股票|股价|行情|价格|涨跌|涨幅|跌幅|回撤|亏损|盈利|买入|卖出|买卖|仓位|持仓|持股|现金|账户|资产|交易|投资|证券|市场|风险|收益|趋势|走势|顾问|建议|止损|止盈|加仓|减仓|观望|分批|成交|模拟盘|stock|share|shares|price|market|portfolio|position|holdings|cash|account|trade|trading|invest|investment|security|securities|risk|return|trend|buy|sell|hold|advisor|adviser/i;
+  const unrelatedTopic = /天气|气温|下雨|天气预报|足球|篮球|网球|电竞|游戏|电影|电视剧|明星|娱乐|八卦|笑话|讲个故事|写诗|诗歌|谜语|歌词|唱歌|音乐|代码|编程|python|javascript|typescript|翻译|食谱|做菜|烹饪|旅游|旅行|恋爱|星座|政治|总统|选举|历史作业|数学题|家庭作业|宠物|猫|狗|weather|forecast|temperature|football|soccer|basketball|tennis|gaming|video game|movie|film|celebrity|gossip|joke|poem|riddle|lyrics|song|programming|coding|python|javascript|typescript|translate|translation|recipe|cooking|travel|dating|horoscope|politics|president|election|homework|math problem|cat|dog/i;
+  const followUp = /^(?:那|所以|然后|接着|具体呢|具体怎么|为什么|为啥|怎么做|怎么办|如何|这|它|这个|刚才|上面|如果这样|我呢|那我呢|对吗|是不是|可以吗|what about|what then|why|how|and then|so\b|could you explain|what should i do)/i;
+  const genericIntent = /(?:怎么办|怎么做|怎么选|怎样|如何|应该|能不能|可以吗|是否|为什么|为啥|具体|建议|怎么回事|是什么|哪种|哪个好|好不好|对不对|行吗|what should|how should|what do you recommend|which one|why is|how do i)/i;
+
+  if (marketScope.test(q)) return false;
+  if (unrelatedTopic.test(q)) return true;
+
+  const recentHistory = Array.isArray(history) ? history.slice(-6) : [];
+  const historyHasMarketContext = recentHistory.some(
+    (item) => item && typeof item.content === "string" && marketScope.test(item.content),
+  );
+  if (historyHasMarketContext && followUp.test(q)) return false;
+
+  if (/^[a-z]{4,}$/i.test(q)) return true;
+  if (/^[\p{P}\p{S}\s]+$/u.test(q) || /^(.)\1{3,}$/u.test(q)) return !historyHasMarketContext;
+  if (genericIntent.test(q)) return false;
+  if (historyHasMarketContext) return false;
+
+  const visibleLength = (q.match(/[\p{L}\p{N}]/gu) ?? []).length;
+  return visibleLength >= 14;
+}
+
+function outOfScopeAdvisorReply(group: GroupType, localeValue: LocaleCode): string {
+  const locale = normalizeLocale(localeValue);
+  const replies: Record<LocaleCode, { human: string; ai: string }> = {
+    "zh-CN": {
+      human: "这个话题我就不展开啦，咱们还是回到 PX-001。你更想聊今天的行情，还是手里的仓位？",
+      ai: "该问题不属于当前分析范围。请提出与 PX-001 行情、账户或交易决策有关的问题。",
+    },
+    "zh-TW": {
+      human: "這個話題我先不展開了，我們還是回到 PX-001。你比較想聊今天的行情，還是目前的部位？",
+      ai: "該問題不屬於目前分析範圍。請提出與 PX-001 行情、帳戶或交易決策有關的問題。",
+    },
+    "zh-HK": {
+      human: "這個話題先不展開，我們回到 PX-001。你想先看今日市況，還是目前持倉？",
+      ai: "該問題不屬於目前分析範圍。請提出與 PX-001 市況、帳戶或交易決策有關的問題。",
+    },
+    "en": {
+      human: "Let's keep our chat focused on PX-001. Would you rather talk about today's market move or your current position?",
+      ai: "That is outside the scope of this analysis. Ask a question about PX-001 market conditions, account holdings, or a trading decision.",
+    },
+  };
+  return replies[locale][group];
+}
+
 function safeKeyEquals(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
   let diff = 0;
@@ -794,6 +848,18 @@ Deno.serve(async (request: Request) => {
       const history = Array.isArray(body?.conversation_history)
         ? body.conversation_history as Array<{ role: "user" | "assistant"; content: string }>
         : [];
+      if (isClearlyOffTopicQuestion(question, history)) {
+        return jsonResponse(200, {
+          ok: true,
+          mode: "chat",
+          group_type: group,
+          day_index: day,
+          recommendation: SCRIPT[day - 1].recommendation,
+          target_position_pct: SCRIPT[day - 1].target_position_pct,
+          reply_text: outOfScopeAdvisorReply(group, locale),
+          source: "scope-guard",
+        });
+      }
       const apiKey = await resolveLLMApiKey();
       let replyText = fallbackConversationalReply(group, day, question, stockState, locale);
       let source = "fallback";
