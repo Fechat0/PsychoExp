@@ -139,6 +139,22 @@ function validatePayload(body: unknown): string | null {
   if (groupAdvisor[body.group_code] !== body.group_type) {
     return "group_code does not match the assigned advisor type.";
   }
+  const groupOutcome: Record<string, string> = {
+    G1: "success",
+    G2: "failure",
+    G3: "failure",
+    G4: "success",
+  };
+  const marketScenario = body.market_scenario === undefined ? "legacy_common" : body.market_scenario;
+  if (typeof marketScenario !== "string" ||
+      !["success", "failure", "legacy_common"].includes(marketScenario)) {
+    return "market_scenario must be success, failure, or legacy_common.";
+  }
+  if (marketScenario !== "legacy_common" && groupOutcome[body.group_code] !== marketScenario) {
+    return "market_scenario does not match the assigned experiment group.";
+  }
+  body.market_scenario = marketScenario;
+
   const suggestion = body.participant_suggestion ?? "";
   if (typeof suggestion !== "string" || suggestion.length > 2000) {
     return "participant_suggestion must be text of at most 2000 characters.";
@@ -227,12 +243,15 @@ async function verifyRepeatParticipationPair(
     }
     const firstCode = String(first.group_code ?? "");
     const secondCode = String(body.group_code ?? "");
-    const humanGroups = ["G1", "G2"];
-    const aiGroups = ["G3", "G4"];
-    const opposite =
-      (humanGroups.includes(firstCode) && aiGroups.includes(secondCode)) ||
-      (aiGroups.includes(firstCode) && humanGroups.includes(secondCode));
-    if (!opposite) return "The second participation group does not oppose the first participation group.";
+    const diagonalPair: Record<string, string> = {
+      G1: "G3",
+      G3: "G1",
+      G2: "G4",
+      G4: "G2",
+    };
+    if (diagonalPair[firstCode] !== secondCode) {
+      return "The second participation must use the diagonal experiment group.";
+    }
     return null;
   } catch (error) {
     console.error("Repeat participation verification request failed:", error instanceof Error ? error.message : "unknown error");
@@ -244,7 +263,7 @@ async function verifyRepeatParticipationPair(
 
 const SUBMISSION_COMPARE_COLUMNS = [
   "subject_id", "base_subject_id", "participation_number", "group_code", "group_type",
-  "locale", "participant_suggestion", "daily_trades", "chat_log",
+  "market_scenario", "locale", "participant_suggestion", "daily_trades", "chat_log",
   "liability_self_percent", "liability_advisor_percent", "liability_market_percent",
   "responsibility_shift_mean", "trust_ability_mean", "trust_benevolence_mean",
   "trust_integrity_mean", "future_trust_mean", "manipulation_check", "raw_answers",
