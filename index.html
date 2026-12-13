@@ -1416,12 +1416,19 @@ function advisorMessageSourceLocale(item){
  if(/[體與為這個們應請後來點開關進業務]/.test(text))return 'zh-TW';
  return 'zh-CN';
 }
+function stripAdvisorNamePrefixForDisplay(value){
+ let clean=String(value||'').trim();
+ clean=clean.replace(/^(?:[\s*#>“”‘’「」『』"'【】]*)?(?:陈老师|陳老師|顧問|顾问|Mr\.?\s*Chen|Advisor)(?:[\s*#>“”‘’「」『』"'【】]*)\s*[：:]\s*/iu,'');
+ clean=clean.replace(/^(?:(?:您好|你好|嗨|Hello|Hi)[，,！!。.!?？\s]+)?(?:我是|我係|I'm|I am)\s*(?:陈老师|陳老師|Mr\.?\s*Chen)[，,。.!！?？\s]*/iu,'');
+ return clean.trim();
+}
 function advisorMessageDisplayText(item){
  const sourceLocale=advisorMessageSourceLocale(item);
  const targetLocale=participantLocale;
- if(sourceLocale===targetLocale)return String(item?.text||'');
- const translated=advisorHistoryTranslationCache?.[String(item.id)]?.[targetLocale];
- return typeof translated==='string'&&translated?translated:String(item?.text||'');
+ const translated=sourceLocale===targetLocale?'':advisorHistoryTranslationCache?.[String(item.id)]?.[targetLocale];
+ const original=String(item?.text||'');
+ const displayText=typeof translated==='string'&&translated?translated:original;
+ return state.group_type==='human'?stripAdvisorNamePrefixForDisplay(displayText):displayText;
 }
 function updateAdvisorMessageTranslationInDom(item){
  const stream=document.getElementById('chatStream');
@@ -1625,11 +1632,11 @@ function fallbackChatReply(question){
  if(state.group_type==='human'){
   const q=String(question||'').toLowerCase();
   const price=MARKET[state.day_index].price,change=MARKET[state.day_index].change;
-  let first='我看到了。你是想结合今天的行情，再判断一下手里的操作节奏，对吧？';
+  let first='我先结合今天的价格和你的持仓说说判断。';
   if(/跌|回撤|亏|风险|担心|怎么办|跌幅|回落/.test(q))first='我明白，你主要是在担心这段波动会不会继续扩大。今天这只模拟股票的价格是 '+price.toFixed(2)+' 元，日涨跌 '+(change>0?'+':'')+change.toFixed(2)+'%。';
   else if(/涨|走势|行情|价格|后市|趋势|上涨/.test(q))first='我刚看了下今天的盘面，PX-001 目前是 '+price.toFixed(2)+' 元，日涨跌 '+(change>0?'+':'')+change.toFixed(2)+'%。单看一天的涨跌还不足以判断后面的方向。';
   else if(/买|卖|仓位|持有|加仓|購買|賣出|持倉/.test(q))first='如果是考虑买卖或调整仓位，我建议先把可承受的回撤想清楚，再看今天的价格变化。不要因为一时波动就急着把仓位打满。';
-  const third='你可以先按自己的判断来，我这边给你提供参考，不用急着追着每一个波动做决定。';
+  const third='操作上可以分步来，先把仓位控制在计划范围内，不必追着每一次波动调整。';
   return localizeStaticText([first,script.human,third].join(''));
  }
  const rationale='【市场信号】'+script.ai+'\n【结合你的账户】PX-001 当前价格 '+MARKET[state.day_index].price.toFixed(2)+' 元，账户总资产约 '+asset().toFixed(2)+' 元。\n【操作提醒】建议按步骤执行，不要因为短期涨跌临时改变计划；仓位和风险要与你能承受的波动相匹配。';
@@ -1651,7 +1658,8 @@ async function requestChatReply(question){
   if(!response.ok)throw new Error('HTTP '+response.status);
   const data=await response.json();
   if(!data||!(data.reply_text||data.advice_text))throw new Error('Invalid chat response');
-  return {reply_text:data.reply_text||data.advice_text,source:data.source||'edge'};
+  const replyText=data.reply_text||data.advice_text;
+  return {reply_text:state.group_type==='human'?stripAdvisorNamePrefixForDisplay(replyText):replyText,source:data.source||'edge'};
  }catch(e){
   console.warn('Chat advice fallback:',e);
   return {reply_text:fallback,source:'fallback'};
