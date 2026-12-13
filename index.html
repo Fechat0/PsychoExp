@@ -1628,6 +1628,8 @@ function createHumanTypoDraft(text){
   if(correct.includes(from))return {incorrect:correct.replace(from,to),correct};
  }
  if(correct.includes('的'))return {incorrect:correct.replace('的','地'),correct};
+ const firstHan=correct.match(/[\u3400-\u9fff]/);
+ if(firstHan)return {incorrect:correct.replace(firstHan[0],firstHan[0]+firstHan[0]),correct};
  return null;
 }
 
