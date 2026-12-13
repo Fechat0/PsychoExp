@@ -680,9 +680,11 @@ async function initializeCookieAdmission(){
    console.warn('Participant ID status check failed; final submission will still enforce uniqueness.',error);
   }
  }
- if(pairedSubject===participantId&&GROUP_CONFIG[cookieGroup])groupCode=cookieGroup;
+ // For second participation, the server-side recorded first outcome is authoritative.
+ // Do not let an old browser cookie override the diagonal assignment.
+ if(participationNumber===2)groupCode=await requestServerRepeatGroupAssignment(baseId);
+ else if(pairedSubject===participantId&&GROUP_CONFIG[cookieGroup])groupCode=cookieGroup;
  else if(state.subject_id===participantId&&GROUP_CONFIG[state.group_code])groupCode=state.group_code;
- else if(participationNumber===2)groupCode=await requestServerRepeatGroupAssignment(baseId);
  else if(!pairedSubject&&cookieId===participantId&&GROUP_CONFIG[cookieGroup])groupCode=cookieGroup;
  else groupCode=await requestServerGroupAssignment(participantId);
  if(!GROUP_CONFIG[groupCode])throw new Error('分组信息无效，请刷新页面重试');
