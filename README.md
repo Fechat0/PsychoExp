@@ -14,6 +14,7 @@
 - 四组采用“顾问类型 × 市场结果”2×2 设计：G1 = 人类顾问 + 暴涨成功，G2 = 人类顾问 + 暴跌失败，G3 = AI 顾问 + 暴跌失败，G4 = AI 顾问 + 暴涨成功；参与者端不展示组别标签。
 - 如需修改四组对应的实验条件，请同步调整 `index.html` 中的 `GROUP_CONFIG`、`supabase/functions/generate-advice/index.ts` 中的第二次参与接口，以及数据库函数 `assign_repeat_participant_group`；`submit-experiment` 继续校验组别与人类/AI 顾问类型的一致性。
 - 第二次参与采用对角分配：G1 ↔ G3、G2 ↔ G4。数据库函数 `assign_repeat_participant_group` 保证分配幂等；只有尚未提交的旧预留记录才允许被修正为对角组别。
+- `experiment_data.market_scenario` 记录市场结果条件：新样本为 `success` 或 `failure`；升级前收集的样本保留为 `legacy_common`。后台四组 2×2 对比只纳入有明确成功/失败条件的新样本；历史样本仍保留在总体人类顾问/AI 对比中。
 - 管理后台提供四组描述性统计，以及人类顾问/AI 的责任转移 χ² 独立性检验和 Cramér's V 效应量。责任转移均值按量表中点 4 分分成低于、等于和高于中点三类；小期望频数时同时给出固定边际 Monte Carlo 参考 p 值。
 
 > Cookie 用于浏览器内维持参与编号和随机分组，不是不可伪造的身份认证。清除 Cookie、换浏览器或手动修改 Cookie 可能产生重复参与编号/改变分组；需要严格准入时，应改为研究者签发并由服务端验证的邀请令牌。
