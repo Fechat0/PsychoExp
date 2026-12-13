@@ -1418,7 +1418,7 @@ function advisorMessageSourceLocale(item){
 }
 function stripAdvisorNamePrefixForDisplay(value){
  let clean=String(value||'').trim();
- clean=clean.replace(/^(?:[\s*#>“”‘’「」『』"'【】]*)?(?:陈老师|陳老師|顧問|顾问|Mr\.?\s*Chen|Advisor)(?:[\s*#>“”‘’「」『』"'【】]*)\s*[：:]\s*/iu,'');
+ clean=clean.replace(/^\s*(?:\*{1,2}|__)?\s*(?:陈老师|陳老師|顧問|顾问|Mr\.?\s*Chen|Advisor)\s*[：:]\s*(?:\*{1,2}|__)?\s*/iu,'');
  clean=clean.replace(/^(?:(?:您好|你好|嗨|Hello|Hi)[，,！!。.!?？\s]+)?(?:我是|我係|I'm|I am)\s*(?:陈老师|陳老師|Mr\.?\s*Chen)[，,。.!！?？\s]*/iu,'');
  return clean.trim();
 }
