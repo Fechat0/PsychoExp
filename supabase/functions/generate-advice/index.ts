@@ -317,6 +317,41 @@ function jsonResponse(status: number, payload: Record<string, unknown>) {
   return new Response(JSON.stringify(payload), { status, headers: corsHeaders });
 }
 
+async function assignRepeatParticipantGroup(baseSubjectId: string): Promise<string | null> {
+  const projectUrl = Deno.env.get("SUPABASE_URL");
+  const serverKey = getSupabaseServerKey();
+  if (!projectUrl || !serverKey) return null;
+
+  const headers: Record<string, string> = {
+    "apikey": serverKey,
+    "Content-Type": "application/json",
+    "Cache-Control": "no-store",
+  };
+  if (!serverKey.startsWith("sb_secret_")) {
+    headers["Authorization"] = "Bearer " + serverKey;
+  }
+
+  try {
+    const response = await fetch(projectUrl + "/rest/v1/rpc/assign_repeat_participant_group", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ p_base_subject_id: baseSubjectId }),
+    });
+    if (!response.ok) {
+      console.error("Repeat diagonal group assignment failed:", response.status, (await response.text()).slice(0, 500));
+      return null;
+    }
+    const value = await response.json();
+    const groupCode = typeof value === "string"
+      ? value
+      : (typeof value?.assign_repeat_participant_group === "string" ? value.assign_repeat_participant_group : null);
+    return ["G1", "G2", "G3", "G4"].includes(groupCode ?? "") ? groupCode : null;
+  } catch (error) {
+    console.error("Repeat diagonal group assignment request failed:", error instanceof Error ? error.message : "unknown error");
+    return null;
+  }
+}
+
 async function assignParticipantGroup(subjectId: string): Promise<string | null> {
   const projectUrl = Deno.env.get("SUPABASE_URL");
   const serverKey = getSupabaseServerKey();
@@ -658,6 +693,33 @@ Deno.serve(async (request: Request) => {
       }
       return jsonResponse(200, { ok: true, locale, translations });
     }
+    if (body?.mode === "assign_repeat_group") {
+      const baseSubjectId = typeof body?.base_subject_id === "string" ? body.base_subject_id.trim() : "";
+      if (!baseSubjectId || baseSubjectId.length > 61 || baseSubjectId.endsWith("-2")) {
+        return jsonResponse(400, { ok: false, error: "A valid first-participation participant ID is required." });
+      }
+      const groupCode = await assignRepeatParticipantGroup(baseSubjectId);
+      if (!groupCode) {
+        return jsonResponse(503, {
+          ok: false,
+          error: "The first participation must exist and the diagonal repeat assignment must be available. Please retry.",
+        });
+      }
+      return jsonResponse(200, {
+        ok: true,
+        group_code: groupCode,
+        group_type: groupCode === "G1" || groupCode === "G2" ? "human" : "ai",
+        subject_id: baseSubjectId + "-2",
+        participation_number: 2,
+        paired_group_code: ({
+          G1: "G3",
+          G3: "G1",
+          G2: "G4",
+          G4: "G2",
+        } as Record<string, string>)[groupCode],
+      });
+    }
+
     if (body?.mode === "assign_group") {
       const subjectId = typeof body?.subject_id === "string" ? body.subject_id.trim() : "";
       if (!subjectId || subjectId.length > 64) {
