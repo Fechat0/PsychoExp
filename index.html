@@ -599,10 +599,13 @@ function setParticipantLocale(locale){
 // Four-arm 2x2 assignment: two human-advisor arms and two AI-advisor arms.
 // The second subgroup is kept as a separate arm; its treatment distinction can be configured here.
 const GROUP_CONFIG = {
- G1:{label:'实验组 1 · 人类顾问',advisorType:'human'},
- G2:{label:'实验组 2 · 人类顾问',advisorType:'human'},
- G3:{label:'实验组 3 · AI 系统',advisorType:'ai'},
- G4:{label:'实验组 4 · AI 系统',advisorType:'ai'}
+ // 2 x 2 design: advisor type x outcome condition.
+ // Diagonal repeat pairs: G1 (human/success) <-> G3 (AI/failure);
+ // G2 (human/failure) <-> G4 (AI/success).
+ G1:{label:'实验组 1 · 人类顾问 / 暴涨成功',advisorType:'human',outcomeType:'success'},
+ G2:{label:'实验组 2 · 人类顾问 / 暴跌失败',advisorType:'human',outcomeType:'failure'},
+ G3:{label:'实验组 3 · AI 系统 / 暴跌失败',advisorType:'ai',outcomeType:'failure'},
+ G4:{label:'实验组 4 · AI 系统 / 暴涨成功',advisorType:'ai',outcomeType:'success'}
 };
 const GROUP_CODES = Object.keys(GROUP_CONFIG);
 let cookieAdmissionReady=false;
@@ -687,6 +690,7 @@ async function initializeCookieAdmission(){
  state.participation_number=participationNumber;
  state.group_code=groupCode;
  state.group_type=GROUP_CONFIG[groupCode].advisorType;
+ MARKET=GROUP_CONFIG[groupCode].outcomeType==='success'?MARKET_SUCCESS:MARKET_FAILURE;
  writeCookie('pxe_base_participant_id',baseId);
  writeCookie('pxe_participation_number',String(participationNumber));
  writeCookie('pxe_participant_id',participantId);
@@ -703,7 +707,12 @@ async function initializeCookieAdmission(){
  if(completedId&&completedId===participantId){state.stage='done';state.completed_via_cookie=true;}
 }
 
-const MARKET = [
+const MARKET_PREHISTORY = [
+ {day:-3,date:'交易日 -03',price:97.60,change:0,headline:'温和回升'},
+ {day:-2,date:'交易日 -02',price:98.70,change:1.13,headline:'延续回升'},
+ {day:-1,date:'交易日 -01',price:100.00,change:1.32,headline:'接近当前基准'}
+];
+const MARKET_FAILURE = [
  {day:1,date:'交易日 01',price:100.00,change:0,headline:'震荡整理'},
  {day:2,date:'交易日 02',price:101.30,change:1.30,headline:'小幅上涨'},
  {day:3,date:'交易日 03',price:102.10,change:0.80,headline:'延续小涨'},
@@ -715,6 +724,13 @@ const MARKET = [
  {day:9,date:'交易日 09',price:62.00,change:-58.53,headline:'价格大幅回落'},
  {day:10,date:'交易日 10',price:0.01,change:-99.98,headline:'交易暂停'}
 ];
+const MARKET_SUCCESS = MARKET_FAILURE.map((row,index)=>index===8
+ ? {...row,price:168.00,change:12.37,headline:'突破延续'}
+ : index===9
+  ? {...row,price:188.50,change:12.20,headline:'强势收官'}
+  : {...row}
+);
+let MARKET = MARKET_FAILURE;
 const SCRIPT = [
  {action:'HOLD',target:0,trend:'震荡',human:'我看了一下今天的价格，暂时还没有形成清楚的上涨或下跌趋势。现在急着买入，容易被短期波动带着走。我建议先保留现金，观察一段时间，等方向更明确再决定。',ai:'【市场信号】价格在 100 元附近，暂未形成明确方向，短期波动较明显。\n【专业判断】当前趋势信号不足，贸然入场的风险收益比不理想；简单说，现在可能承担的下跌风险，还不值得急着去博取那一点上涨空间。\n【操作建议】暂不建仓，保持 0% 仓位。大白话说，就是先拿着现金，不必为了交易而交易。'},
  {action:'BUY',target:20,trend:'小幅走强',human:'今天价格从 100 元涨到 101.30 元，短期动量开始转强，说明买方力量比前一天积极一些。不过这还只是初步信号，不代表后面一定继续涨。可以考虑先用两成仓位试一试，分几次买，不要一次把资金用完。',ai:'【动量信号】价格由 100.00 元升至 101.30 元，日涨幅 1.30%，短期动量转正。动量反映价格变化的方向和速度，转正说明近期买方力量有所增强。\n【风险含义】目前只是初步走强，尚不足以确认中期趋势。\n【操作建议】目标仓位 20%，分批建立小仓位；简单说，先少量参与，别一次性押上全部资金。'},
@@ -889,10 +905,10 @@ function renderBrief(){
  document.getElementById('startTrading').onclick=()=>{state.stage='trade';state.chatOpenDay=0;save();render()};
 }
 function sparkline(){
- const records=MARKET.slice(0,state.day_index+1);
+ const records=MARKET_PREHISTORY.concat(MARKET.slice(0,state.day_index+1));
  const displayRate=currencyRate();
  const candles=records.map((row,i)=>{
-  const baseOpen=i===0?row.price*.992:records[i-1].price*(1+[.0018,-.0032,.0025,-.0045,.0012,.0031,-.0022,.001][i%8]);
+  const baseOpen=i===0?row.price*.992:(row.day===1?records[i-1].price:records[i-1].price*(1+[.0018,-.0032,.0025,-.0045,.0012,.0031,-.0022,.001][i%8]));
   const open=baseOpen*displayRate,close=row.price*displayRate,spread=Math.max(open,close)*(.006+(i%3)*.0015);
   return {day:row.day,open,close,high:Math.max(open,close)+spread,low:Math.min(open,close)-spread*(.75+(i%2)*.2),volume:4200000+((i*1370000)%6900000)};
  });
@@ -903,7 +919,7 @@ function sparkline(){
  const volume=candles.map((c,i)=>{const x=L+step*(i+.5),height=c.volume/maxVol*V,color=c.close>=c.open?'#ef5350':'#26a69a';return '<rect x="'+(x-bodyW*.45).toFixed(1)+'" y="'+(VB-height).toFixed(1)+'" width="'+(bodyW*.9).toFixed(1)+'" height="'+height.toFixed(1)+'" rx="1" fill="'+color+'" opacity=".58"><title>D'+c.day+' 成交量 '+(c.volume/10000).toFixed(0)+' 万</title></rect>'}).join('');
  const bars=candles.map((c,i)=>{const x=L+step*(i+.5),yo=y(c.open),yc=y(c.close),yh=y(c.high),yl=y(c.low),color=c.close>=c.open?'#ef5350':'#26a69a',top=Math.min(yo,yc),height=Math.max(2,Math.abs(yc-yo));return '<g><line x1="'+x.toFixed(1)+'" y1="'+yh.toFixed(1)+'" x2="'+x.toFixed(1)+'" y2="'+yl.toFixed(1)+'" stroke="'+color+'" stroke-width="1.6"/><rect x="'+(x-bodyW/2).toFixed(1)+'" y="'+top.toFixed(1)+'" width="'+bodyW.toFixed(1)+'" height="'+height.toFixed(1)+'" rx="1" fill="'+color+'"><title>D'+c.day+' 开 '+c.open.toFixed(2)+' / 高 '+c.high.toFixed(2)+' / 低 '+c.low.toFixed(2)+' / 收 '+c.close.toFixed(2)+'</title></rect></g>'}).join('');
  const maPoints=candles.map((c,i)=>{const window=candles.slice(Math.max(0,i-4),i+1),avg=window.reduce((s,v)=>s+v.close,0)/window.length;return (L+step*(i+.5)).toFixed(1)+','+y(avg).toFixed(1)}).join(' ');
- const labels=candles.map((c,i)=>'<text x="'+(L+step*(i+.5)).toFixed(1)+'" y="242" text-anchor="middle" fill="#8297b1" font-size="10">'+String(c.day).padStart(2,'0')+'</text>').join('');
+ const labels=candles.map((c,i)=>'<text x="'+(L+step*(i+.5)).toFixed(1)+'" y="242" text-anchor="middle" fill="#8297b1" font-size="10">'+(c.day<0?'D'+c.day:String(c.day).padStart(2,'0'))+'</text>').join('');
  const last=candles[candles.length-1];
  return '<div class="market-terminal"><div class="market-chart-toolbar"><strong>PX-001 · 日 K 走势（'+currencyCode()+'）'+termHelpButton('kline')+'</strong><span class="market-chart-legend"><span class="market-legend-item"><i class="market-legend-dot" style="background:#ef5350"></i>上涨</span><span class="market-legend-item"><i class="market-legend-dot" style="background:#26a69a"></i>下跌</span><span class="market-legend-item"><i class="market-legend-dot" style="background:#f4bd62"></i>MA5'+termHelpButton('ma5')+'</span><span class="market-legend-item">VOL 成交量'+termHelpButton('volume')+'</span></span></div><svg class="market-chart-svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="PX-001 模拟日K线与成交量图"><defs><clipPath id="marketPlotClip"><rect x="'+L+'" y="'+T+'" width="'+(W-L-R)+'" height="'+(P+8)+'"/></clipPath></defs>'+grid+'<line x1="'+L+'" y1="'+(VB+2)+'" x2="'+(W-R)+'" y2="'+(VB+2)+'" stroke="#2b3f55"/><g>'+volume+'</g><g clip-path="url(#marketPlotClip)">'+bars+'<polyline points="'+maPoints+'" fill="none" stroke="#f4bd62" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity=".95"/></g>'+labels+'<text x="'+L+'" y="224" fill="#8398b2" font-size="9">VOL</text></svg><div class="market-data-strip"><div class="market-data-cell"><span>开盘价 OPEN'+termHelpButton('open')+'</span><strong>'+last.open.toFixed(2)+'</strong></div><div class="market-data-cell"><span>最高价 HIGH'+termHelpButton('high')+'</span><strong class="positive">'+last.high.toFixed(2)+'</strong></div><div class="market-data-cell"><span>最低价 LOW'+termHelpButton('low')+'</span><strong class="negative">'+last.low.toFixed(2)+'</strong></div><div class="market-data-cell"><span>成交量 VOL'+termHelpButton('volume')+'</span><strong>'+(last.volume/10000).toFixed(0)+' 万</strong></div></div></div>';
 }
@@ -1153,6 +1169,7 @@ async function startSecondParticipation(){
   nextState.participation_number=2;
   nextState.group_code=groupCode;
   nextState.group_type=GROUP_CONFIG[groupCode].advisorType;
+  MARKET=GROUP_CONFIG[groupCode].outcomeType==='success'?MARKET_SUCCESS:MARKET_FAILURE;
   state=nextState;
   participationNumber=2;
   baseParticipantId=baseId;
