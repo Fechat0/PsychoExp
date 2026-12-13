@@ -1607,6 +1607,30 @@ function renderChat(){
  translateAdvisorHistoryForCurrentChat();
 }
 
+function createHumanTypoDraft(text){
+ const correct=String(text||'');
+ if(participantLocale==='en'){
+  for(const [from,to] of [['position','positon'],['price','prcie'],['market','makret'],['current','curent'],['holding','holdng']]){
+   const re=new RegExp(from,'i');
+   if(re.test(correct))return {incorrect:correct.replace(re,match=>match[0]===match[0].toUpperCase()?to[0].toUpperCase()+to.slice(1):to),correct};
+  }
+  const match=correct.match(/\b[A-Za-z]{6,}\b/);
+  if(match){
+   const word=match[0],swap=word.slice(0,2)+word[3]+word[2]+word.slice(4);
+   return {incorrect:correct.replace(word,swap),correct};
+  }
+  return null;
+ }
+ const replacements=participantLocale==='zh-CN'
+  ?[['建议','建义'],['价格','价挌'],['今天','今夭'],['持有','持又'],['仓位','仓未'],['可以','可似']]
+  :[['建議','建意'],['價格','價挌'],['今天','今夭'],['持有','持又'],['部位','部偽'],['可以','可似']];
+ for(const [from,to] of replacements){
+  if(correct.includes(from))return {incorrect:correct.replace(from,to),correct};
+ }
+ if(correct.includes('的'))return {incorrect:correct.replace('的','地'),correct};
+ return null;
+}
+
 function splitHumanReply(text){
  const source=String(text||'').replace(/\s+/g,' ').trim();
  if(!source)return [];
@@ -1713,22 +1737,33 @@ async function sendChatMessage(){
   const reply=await replyPromise;
   const pieces=splitHumanReply(reply.reply_text);
 
-  // Occasionally show a brief intermediate thought, then withdraw it without explaining why.
-  if((day===3||day===7)&&count===0){
-   const interim='我先结合今天的价格和你的持仓看一下。';
-   setChatTyping(true);
-   await waitMs(estimateHumanTypingDelay(interim));
-   setChatTyping(false);
-   const withdrawn=addChat('advisor',interim,'message',{transient:true});
-   await waitMs(1200+Math.floor(Math.random()*1100));
-   markChatWithdrawn(withdrawn.id);
-   addChat('system','陈老师撤回了一条消息','withdrawal');
-   setChatTyping(true);
-   await waitMs(450+Math.floor(Math.random()*450));
-   setChatTyping(false);
+  // On selected days, simulate a genuine one-character typo correction.
+  // The erroneous draft is visible first; after withdrawal the corrected text is
+  // sent exactly one second later without retyping the whole message.
+  let firstUnsentPiece=0;
+  if((day===3||day===7)&&count===0&&pieces.length){
+   const typo=createHumanTypoDraft(pieces[0]);
+   if(typo){
+    setChatTyping(true);
+    await waitMs(estimateHumanTypingDelay(typo.incorrect));
+    setChatTyping(false);
+    const script=CHAT_SCRIPT[day-1];
+    const withdrawn=addChat('advisor',typo.incorrect,'message',{
+     transient:true,typo_correction:true,
+     recommendation:script.action,target_position_pct:script.target
+    });
+    await waitMs(1000);
+    markChatWithdrawn(withdrawn.id);
+    addChat('system','陈老师撤回了一条消息','withdrawal');
+    addChat('advisor',typo.correct,'message',{
+     correction_of:withdrawn.id,
+     recommendation:script.action,target_position_pct:script.target
+    });
+    firstUnsentPiece=1;
+   }
   }
 
-  for(let i=0;i<pieces.length;i++){
+  for(let i=firstUnsentPiece;i<pieces.length;i++){
    setChatTyping(true);
    await waitMs(estimateHumanTypingDelay(pieces[i]));
    setChatTyping(false);
