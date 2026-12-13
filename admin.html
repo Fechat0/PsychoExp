@@ -285,7 +285,7 @@ async function loadData(){
   renderCharts();renderChiSquare();renderRows();renderSuggestions();
  }catch(e){
   $('loadStatus').textContent=networkErrorText('读取实验数据失败（'+SUPABASE_URL+'/rest/v1/experiment_data）',e);
-  $('dataRows').innerHTML='<tr><td colspan="13" class="empty">数据读取失败；请查看上方诊断信息。</td></tr>';
+  $('dataRows').innerHTML='<tr><td colspan="14" class="empty">数据读取失败；请查看上方诊断信息。</td></tr>';
   $('chiSummary').textContent='统计失败：'+(e.message||e);
  }finally{$('refreshBtn').disabled=false}
 }
