@@ -14,7 +14,7 @@
 - 四组采用“顾问类型 × 市场结果”2×2 设计：G1 = 人类顾问 + 暴涨成功，G2 = 人类顾问 + 暴跌失败，G3 = AI 顾问 + 暴跌失败，G4 = AI 顾问 + 暴涨成功；参与者端不展示组别标签。
 - 如需修改四组对应的实验条件，请同步调整 `index.html` 中的 `GROUP_CONFIG`、`supabase/functions/generate-advice/index.ts` 中的第二次参与接口，以及数据库函数 `assign_repeat_participant_group`；`submit-experiment` 继续校验组别与人类/AI 顾问类型的一致性。
 - 第二次参与按第一次实际看到的市场结果进行对角分配：第一次成功则第二次失败，第一次失败则第二次成功，同时反转顾问类型。新四组对应 G1（人类+成功）↔ G3（AI+失败）、G2（人类+失败）↔ G4（AI+成功）。数据库函数 `assign_repeat_participant_group` 保证分配幂等；尚未提交的旧预留可以按真实结果纠正，已提交的第二次记录保持不变。
-- `experiment_data.market_scenario` 记录市场结果条件：新样本为 `success` 或 `failure`；升级前收集的样本保留为 `legacy_common`。旧版共同行情实际走暴跌路径，因此分配第二次参与时按“第一次失败”处理。后台四组 2×2 对比只纳入有明确成功/失败条件的新样本；历史样本仍保留在总体人类顾问/AI 对比中。
+- `experiment_data.market_scenario` 记录分析结果条件（`success` / `failure`），`market_scenario_basis` 标识分配来源（`live_randomized` / `retrospective_balanced`）。旧版共同行情的 45 条记录已按原顾问类型均衡回溯编码到 G1–G4；有效首次参与样本为人类成功/失败各 9 条、AI 成功/失败各 8 条。两条旧版第二次参与按第一次编码结果取对角组；已按新版成功情境完成的 PXE-7E313C12D3-2 保持 G1，并将其第一次样本固定为 G3。旧版原始 `daily_trades` 行情和用户实际经历未改写，因此回溯编码不能解释为旧样本真实接受了不同市场路径；后台和 CSV 必须保留来源标记。
 - 管理后台提供四组描述性统计，以及人类顾问/AI 的责任转移 χ² 独立性检验和 Cramér's V 效应量。责任转移均值按量表中点 4 分分成低于、等于和高于中点三类；小期望频数时同时给出固定边际 Monte Carlo 参考 p 值。
 
 > Cookie 用于浏览器内维持参与编号和随机分组，不是不可伪造的身份认证。清除 Cookie、换浏览器或手动修改 Cookie 可能产生重复参与编号/改变分组；需要严格准入时，应改为研究者签发并由服务端验证的邀请令牌。
