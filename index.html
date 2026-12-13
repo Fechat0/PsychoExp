@@ -636,6 +636,8 @@ async function requestServerRepeatGroupAssignment(baseId){
  const data=await response.json().catch(()=>({}));
  if(!response.ok||!data||data.ok!==true||!GROUP_CONFIG[data.group_code])throw new Error(data?.error||'无法为第二次参与分配顾问，请稍后重试。');
  if(data.subject_id!==baseId+'-2'||Number(data.participation_number)!==2)throw new Error('服务器返回的第二次参与编号不一致。');
+ if(data.group_type!==GROUP_CONFIG[data.group_code].advisorType)throw new Error('服务器返回的第二次参与顾问类型与分组不一致。');
+ if(data.paired_group_code&&data.paired_group_code!==state.group_code)throw new Error('服务器返回的第二次参与分组不符合对角配对规则。');
  return data.group_code;
 }
 async function requestServerParticipantStatus(participantId){
