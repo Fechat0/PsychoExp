@@ -219,7 +219,7 @@ async function verifyRepeatParticipationPair(
   if (serverKey.isJwt) headers["Authorization"] = "Bearer " + serverKey.value;
 
   const url = new URL(projectUrl + "/rest/v1/experiment_data");
-  url.searchParams.set("select", "subject_id,base_subject_id,participation_number,group_code,group_type");
+  url.searchParams.set("select", "subject_id,base_subject_id,participation_number,group_code,group_type,market_scenario");
   url.searchParams.set("subject_id", "eq." + baseId);
   url.searchParams.set("participation_number", "eq.1");
   url.searchParams.set("limit", "1");
@@ -241,16 +241,20 @@ async function verifyRepeatParticipationPair(
     if (first.group_type === body.group_type) {
       return "The second participation must use the opposite advisor type from the first participation.";
     }
-    const firstCode = String(first.group_code ?? "");
-    const secondCode = String(body.group_code ?? "");
-    const diagonalPair: Record<string, string> = {
-      G1: "G3",
-      G3: "G1",
-      G2: "G4",
-      G4: "G2",
-    };
-    if (diagonalPair[firstCode] !== secondCode) {
-      return "The second participation must use the diagonal experiment group.";
+    // Legacy second-participation records were collected before market scenarios were
+    // tracked explicitly. Preserve their historical opposite-advisor pairing on idempotent
+    // retries; new records must use the exact opposite advisor AND opposite outcome.
+    if (body.market_scenario === "legacy_common") return null;
+
+    const firstOutcome = first.market_scenario === "success" ? "success" : "failure";
+    const expectedSecondGroup =
+      first.group_type === "human"
+        ? (firstOutcome === "success" ? "G3" : "G4")
+        : (firstOutcome === "success" ? "G2" : "G1");
+    const expectedSecondScenario = firstOutcome === "success" ? "failure" : "success";
+    if (String(body.group_code ?? "") !== expectedSecondGroup ||
+        String(body.market_scenario ?? "") !== expectedSecondScenario) {
+      return "The second participation must use the opposite advisor and market outcome.";
     }
     return null;
   } catch (error) {
