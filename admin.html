@@ -27,7 +27,7 @@
 <main id="dashboard" class="dashboard">
  <div class="dashhead"><div><div class="sub">EXPERIMENT OVERVIEW</div><h1>数据总览</h1><div id="loadedAt" class="sub">等待加载数据库……</div></div><div class="actions"><button class="btn secondary" id="deepseekTestBtn">检测 DeepSeek API</button><button class="btn secondary" id="refreshBtn">↻ 刷新数据</button><button class="btn" id="exportBtn">↓ 导出 CSV</button><button class="btn secondary" id="logoutBtn">退出</button></div></div>
  <div id="loadStatus" class="status"></div><div id="deepseekTestStatus" class="status">DeepSeek API 尚未检测</div>
- <section class="kpis"><div class="kpi"><label>纳入统计的样本</label><strong id="totalCount">—</strong></div><div class="kpi"><label>异常样本（已排除）</label><strong id="excludedCount">—</strong></div><div class="kpi"><label>G1 · 人类顾问</label><strong id="g1Count">—</strong></div><div class="kpi"><label>G2 · 人类顾问</label><strong id="g2Count">—</strong></div><div class="kpi"><label>G3 · AI 系统</label><strong id="g3Count">—</strong></div><div class="kpi"><label>G4 · AI 系统</label><strong id="g4Count">—</strong></div><div class="kpi"><label>最近提交</label><strong id="lastSubmit" style="font-size:16px">—</strong></div></section>
+ <section class="kpis"><div class="kpi"><label>纳入统计的样本</label><strong id="totalCount">—</strong></div><div class="kpi"><label>异常样本（已排除）</label><strong id="excludedCount">—</strong></div><div class="kpi"><label>G1 · 人类 + 暴涨成功</label><strong id="g1Count">—</strong></div><div class="kpi"><label>G2 · 人类 + 暴跌失败</label><strong id="g2Count">—</strong></div><div class="kpi"><label>G3 · AI + 暴跌失败</label><strong id="g3Count">—</strong></div><div class="kpi"><label>G4 · AI + 暴涨成功</label><strong id="g4Count">—</strong></div><div class="kpi"><label>最近提交</label><strong id="lastSubmit" style="font-size:16px">—</strong></div></section>
  <section class="grid">
   <div class="card chartcard"><h3>四组责任归因分配</h3><div class="sub">本人、顾问、市场/运气承担比例均值（%）</div><div class="chartwrap"><canvas id="responsibilityChart"></canvas></div></div>
   <div class="card chartcard"><h3>四组责任转移感知</h3><div class="sub">责任转移量表 3 题均值（1–7 分）</div><div class="chartwrap"><canvas id="shiftChart"></canvas></div></div>
@@ -52,10 +52,10 @@ const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY
  }
 });
 const GROUPS={
- G1:{label:'G1 · 人类顾问组 1',advisor:'human'},
- G2:{label:'G2 · 人类顾问组 2',advisor:'human'},
- G3:{label:'G3 · AI 系统组 1',advisor:'ai'},
- G4:{label:'G4 · AI 系统组 2',advisor:'ai'}
+ G1:{label:'G1 · 人类顾问 / 暴涨成功',advisor:'human',outcome:'success'},
+ G2:{label:'G2 · 人类顾问 / 暴跌失败',advisor:'human',outcome:'failure'},
+ G3:{label:'G3 · AI 系统 / 暴跌失败',advisor:'ai',outcome:'failure'},
+ G4:{label:'G4 · AI 系统 / 暴涨成功',advisor:'ai',outcome:'success'}
 };
 const GROUP_CODES=Object.keys(GROUPS);
 const $=id=>document.getElementById(id);
