@@ -317,7 +317,9 @@ function jsonResponse(status: number, payload: Record<string, unknown>) {
   return new Response(JSON.stringify(payload), { status, headers: corsHeaders });
 }
 
-async function assignRepeatParticipantGroup(baseSubjectId: string): Promise<string | null> {
+async function assignRepeatParticipantGroup(
+  baseSubjectId: string,
+): Promise<{ groupCode: string; pairedGroupCode: string } | null> {
   const projectUrl = Deno.env.get("SUPABASE_URL");
   const serverKey = getSupabaseServerKey();
   if (!projectUrl || !serverKey) return null;
@@ -332,6 +334,22 @@ async function assignRepeatParticipantGroup(baseSubjectId: string): Promise<stri
   }
 
   try {
+    // Read the original arm so the response can verify the diagonal pair,
+    // including legacy_common records whose old shared path was a crash.
+    const firstUrl = new URL(projectUrl + "/rest/v1/experiment_data");
+    firstUrl.searchParams.set("select", "subject_id,group_code,group_type,market_scenario");
+    firstUrl.searchParams.set("subject_id", "eq." + baseSubjectId);
+    firstUrl.searchParams.set("participation_number", "eq.1");
+    firstUrl.searchParams.set("limit", "1");
+    const firstResponse = await fetch(firstUrl.toString(), { method: "GET", headers });
+    if (!firstResponse.ok) {
+      console.error("First participation lookup failed:", firstResponse.status, (await firstResponse.text()).slice(0, 500));
+      return null;
+    }
+    const firstRows = await firstResponse.json();
+    if (!Array.isArray(firstRows) || firstRows.length !== 1 ||
+        !["G1", "G2", "G3", "G4"].includes(String(firstRows[0].group_code))) return null;
+
     const response = await fetch(projectUrl + "/rest/v1/rpc/assign_repeat_participant_group", {
       method: "POST",
       headers,
@@ -345,7 +363,8 @@ async function assignRepeatParticipantGroup(baseSubjectId: string): Promise<stri
     const groupCode = typeof value === "string"
       ? value
       : (typeof value?.assign_repeat_participant_group === "string" ? value.assign_repeat_participant_group : null);
-    return ["G1", "G2", "G3", "G4"].includes(groupCode ?? "") ? groupCode : null;
+    if (!["G1", "G2", "G3", "G4"].includes(groupCode ?? "")) return null;
+    return { groupCode, pairedGroupCode: String(firstRows[0].group_code) };
   } catch (error) {
     console.error("Repeat diagonal group assignment request failed:", error instanceof Error ? error.message : "unknown error");
     return null;
@@ -698,25 +717,21 @@ Deno.serve(async (request: Request) => {
       if (!baseSubjectId || baseSubjectId.length > 61 || baseSubjectId.endsWith("-2")) {
         return jsonResponse(400, { ok: false, error: "A valid first-participation participant ID is required." });
       }
-      const groupCode = await assignRepeatParticipantGroup(baseSubjectId);
-      if (!groupCode) {
+      const assignment = await assignRepeatParticipantGroup(baseSubjectId);
+      if (!assignment) {
         return jsonResponse(503, {
           ok: false,
           error: "The first participation must exist and the diagonal repeat assignment must be available. Please retry.",
         });
       }
+      const groupCode = assignment.groupCode;
       return jsonResponse(200, {
         ok: true,
         group_code: groupCode,
         group_type: groupCode === "G1" || groupCode === "G2" ? "human" : "ai",
         subject_id: baseSubjectId + "-2",
         participation_number: 2,
-        paired_group_code: ({
-          G1: "G3",
-          G3: "G1",
-          G2: "G4",
-          G4: "G2",
-        } as Record<string, string>)[groupCode],
+        paired_group_code: assignment.pairedGroupCode,
       });
     }
 
