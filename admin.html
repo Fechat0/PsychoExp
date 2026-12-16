@@ -27,8 +27,8 @@
 <main id="dashboard" class="dashboard">
  <div class="dashhead"><div><div class="sub">EXPERIMENT OVERVIEW</div><h1>数据总览</h1><div id="loadedAt" class="sub">等待加载数据库……</div></div><div class="actions"><button class="btn secondary" id="deepseekTestBtn">检测 DeepSeek API</button><button class="btn secondary" id="refreshBtn">↻ 刷新数据</button><button class="btn" id="exportBtn">↓ 导出 CSV</button><button class="btn secondary" id="logoutBtn">退出</button></div></div>
  <div id="loadStatus" class="status"></div><div id="deepseekTestStatus" class="status">DeepSeek API 尚未检测</div>
-  <div class="card" style="margin:12px 0;padding:14px 16px;border-left:4px solid #d69a43;background:#fff8ec;color:#805b20;line-height:1.65"><strong>历史样本说明：</strong>旧版被试实际看到的是同一条“前期上涨、末期暴跌”行情。为保留四组数据结构，旧样本现已按原顾问类型在成功/失败两组内均衡回溯编码；这只是分析分组重编码，并不代表旧被试真实经历过新版的独立暴涨或暴跌路径。原始交易行情、交易决策、问卷答案和异常标记均未修改。</div>
-<section class="kpis"><div class="kpi"><label>纳入统计的样本</label><strong id="totalCount">—</strong></div><div class="kpi"><label>异常样本（已排除）</label><strong id="excludedCount">—</strong></div><div class="kpi"><label>G1 · 人类 + 暴涨成功</label><strong id="g1Count">—</strong></div><div class="kpi"><label>G2 · 人类 + 暴跌失败</label><strong id="g2Count">—</strong></div><div class="kpi"><label>G3 · AI + 暴跌失败</label><strong id="g3Count">—</strong></div><div class="kpi"><label>G4 · AI + 暴涨成功</label><strong id="g4Count">—</strong></div><div class="kpi"><label>最近提交</label><strong id="lastSubmit" style="font-size:16px">—</strong></div></section>
+  <div class="card" style="margin:12px 0;padding:14px 16px;border-left:4px solid #d69a43;background:#fff8ec;color:#805b20;line-height:1.65"><strong>历史样本说明：</strong>旧版被试实际看到的是同一条“前期上涨、末期暴跌”的共同失败行情。现统一归入 G2（人类顾问 / 暴跌失败）或 G4（AI / 暴跌失败），来源标记为“旧版实际失败行情”。这些样本没有经历新版独立随机分配的成功路径，因此不计入成功组。原始交易行情、交易决策、聊天记录、问卷答案和异常标记均保留不变。</div>
+<section class="kpis"><div class="kpi"><label>纳入统计的样本</label><strong id="totalCount">—</strong></div><div class="kpi"><label>异常样本（已排除）</label><strong id="excludedCount">—</strong></div><div class="kpi"><label>G1 · 人类 + 暴涨成功</label><strong id="g1Count">—</strong></div><div class="kpi"><label>G2 · 人类 + 暴跌失败</label><strong id="g2Count">—</strong></div><div class="kpi"><label>G3 · AI + 暴涨成功</label><strong id="g3Count">—</strong></div><div class="kpi"><label>G4 · AI + 暴跌失败</label><strong id="g4Count">—</strong></div><div class="kpi"><label>最近提交</label><strong id="lastSubmit" style="font-size:16px">—</strong></div></section>
  <section class="grid">
   <div class="card chartcard"><h3>四组责任归因分配</h3><div class="sub">本人、顾问、市场/运气承担比例均值（%）</div><div class="chartwrap"><canvas id="responsibilityChart"></canvas></div></div>
   <div class="card chartcard"><h3>四组责任转移感知</h3><div class="sub">责任转移量表 3 题均值（1–7 分）</div><div class="chartwrap"><canvas id="shiftChart"></canvas></div></div>
@@ -55,8 +55,8 @@ const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY
 const GROUPS={
  G1:{label:'G1 · 人类顾问 / 暴涨成功',advisor:'human',outcome:'success'},
  G2:{label:'G2 · 人类顾问 / 暴跌失败',advisor:'human',outcome:'failure'},
- G3:{label:'G3 · AI 系统 / 暴跌失败',advisor:'ai',outcome:'failure'},
- G4:{label:'G4 · AI 系统 / 暴涨成功',advisor:'ai',outcome:'success'}
+ G3:{label:'G3 · AI 系统 / 暴涨成功',advisor:'ai',outcome:'success'},
+ G4:{label:'G4 · AI 系统 / 暴跌失败',advisor:'ai',outcome:'failure'}
 };
 const GROUP_CODES=Object.keys(GROUPS);
 const $=id=>document.getElementById(id);
@@ -272,10 +272,10 @@ function applyAnalysisScope(){
  $('excludedCount').textContent=allRows.filter(r=>r.is_excluded).length;
  GROUP_CODES.forEach(code=>{$(code.toLowerCase()+'Count').textContent=groupRows(code).length});
  const label=mode==='1'?'第一次参与':(mode==='2'?'第二次参与':'全部参与记录');
- const retrospectiveTotal=allRows.filter(r=>r.market_scenario_basis==='retrospective_balanced').length;
- const retrospectiveIncluded=analysisRows.filter(r=>r.market_scenario_basis==='retrospective_balanced').length;
- const liveIncluded=analysisRows.length-retrospectiveIncluded;
- $('loadStatus').textContent='数据加载完成 · 原始记录 '+allRows.length+' 条 · 当前统计范围：'+label+'（'+analysisRows.length+' 条）· 四组样本 '+analysisRows.length+' 条（新版实际分组 '+liveIncluded+' 条；旧样本回溯均衡编码 '+retrospectiveIncluded+'/'+retrospectiveTotal+' 条）· 异常排除 '+allRows.filter(r=>r.is_excluded).length+' 条。旧样本原始行情记录未改写。';
+ const legacyTotal=allRows.filter(r=>r.market_scenario_basis==='legacy_observed_failure').length;
+ const legacyIncluded=analysisRows.filter(r=>r.market_scenario_basis==='legacy_observed_failure').length;
+ const liveIncluded=analysisRows.length-legacyIncluded;
+ $('loadStatus').textContent='数据加载完成 · 原始记录 '+allRows.length+' 条 · 当前统计范围：'+label+'（'+analysisRows.length+' 条）· 四组样本 '+analysisRows.length+' 条（新版随机分配 '+liveIncluded+' 条；旧版共同失败行情归组 '+legacyIncluded+'/'+legacyTotal+' 条）· 异常排除 '+allRows.filter(r=>r.is_excluded).length+' 条。旧版样本未计入成功组。
 }
 async function loadData(){
  $('loadStatus').textContent='正在从 Supabase 分页读取全部记录……';$('refreshBtn').disabled=true;
@@ -299,7 +299,7 @@ function renderRows(){
  $('dataRows').innerHTML=rows.map(r=>{
   const code=rowGroupCode(r),advisor=r.group_type==='human'?'人类顾问':'AI 系统';
   const scenarioBase=r.market_scenario==='success'?'暴涨成功':(r.market_scenario==='failure'?'暴跌失败':'未分配结果条件');
-  const scenarioLabel=scenarioBase+(r.market_scenario_basis==='retrospective_balanced'?'（旧样本回溯均衡编码）':'');
+  const scenarioLabel=scenarioBase+(r.market_scenario_basis==='legacy_observed_failure'?'（旧版共同失败行情，非新版随机路径）':'（新版实际随机分配）');
   const excluded=!!r.is_excluded;
   const flag=excluded?'<span class="sample-flag excluded" title="'+esc(r.exclusion_reason||'已被排除出统计')+'">异常 · 不纳入统计</span>':'<span class="sample-flag included">正常 · 纳入统计</span>';
   const actions='<div class="row-actions"><button class="row-action '+(excluded?'restore':'exclude')+'" data-action="toggle">'+(excluded?'恢复纳入':'标记异常')+'</button><button class="row-action delete" data-action="delete">删除</button></div>';
@@ -337,7 +337,7 @@ function showDetail(id){
  const localeLabels={'zh-TW':'繁體中文（台灣）','zh-HK':'繁體中文（香港）','zh-CN':'简体中文','en':'English'};
  const participation=Number(r.participation_number||1);
  const scenarioBase=r.market_scenario==='success'?'暴涨成功':(r.market_scenario==='failure'?'暴跌失败':'未分配结果条件');
- const scenarioLabel=scenarioBase+(r.market_scenario_basis==='retrospective_balanced'?'（旧样本回溯均衡编码）':'（新版实际分配）');
+ const scenarioLabel=scenarioBase+(r.market_scenario_basis==='legacy_observed_failure'?'（旧版共同失败行情，非新版随机路径）':'（新版实际随机分配）');
  $('detailMeta').textContent=code+' · '+advisor+' · '+scenarioLabel+' · 第 '+participation+' 次参与 · 基础编号 '+(r.base_subject_id||r.subject_id)+' · 参与语言 '+(r.locale?(localeLabels[r.locale]||r.locale):'历史记录·语言未记录')+' · 提交时间 '+(r.created_at?new Date(r.created_at).toLocaleString('zh-CN'):'未知');
  $('tradeDetail').textContent=JSON.stringify({subject_id:r.subject_id,base_subject_id:r.base_subject_id||r.subject_id,participation_number:participation,group_code:code,group_type:r.group_type,market_scenario:r.market_scenario,market_scenario_basis:r.market_scenario_basis,daily_trades:days,final_cash:r.final_cash,final_shares:r.final_shares,final_assets:r.final_assets},null,2);
  $('adviceDetail').textContent=JSON.stringify({advice_log:adv},null,2);
