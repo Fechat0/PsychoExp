@@ -596,16 +596,13 @@ function setParticipantLocale(locale){
  const selector=document.getElementById('languageSelect');if(selector)selector.value=locale;
  applyHeaderLocale();render();translatePage();
 }
-// Four-arm 2x2 assignment: two human-advisor arms and two AI-advisor arms.
-// The second subgroup is kept as a separate arm; its treatment distinction can be configured here.
+// Canonical 2 x 2 design. Diagonal repeat pairs: G1 <-> G4 and G2 <-> G3.
+// G1 = human/success; G2 = human/failure; G3 = AI/success; G4 = AI/failure.
 const GROUP_CONFIG = {
- // 2 x 2 design: advisor type x outcome condition.
- // Diagonal repeat pairs: G1 (human/success) <-> G3 (AI/failure);
- // G2 (human/failure) <-> G4 (AI/success).
  G1:{label:'实验组 1 · 人类顾问 / 暴涨成功',advisorType:'human',outcomeType:'success'},
  G2:{label:'实验组 2 · 人类顾问 / 暴跌失败',advisorType:'human',outcomeType:'failure'},
- G3:{label:'实验组 3 · AI 系统 / 暴跌失败',advisorType:'ai',outcomeType:'failure'},
- G4:{label:'实验组 4 · AI 系统 / 暴涨成功',advisorType:'ai',outcomeType:'success'}
+ G3:{label:'实验组 3 · AI 系统 / 暴涨成功',advisorType:'ai',outcomeType:'success'},
+ G4:{label:'实验组 4 · AI 系统 / 暴跌失败',advisorType:'ai',outcomeType:'failure'}
 };
 const GROUP_CODES = Object.keys(GROUP_CONFIG);
 let cookieAdmissionReady=false;
@@ -625,14 +622,14 @@ let baseParticipantId='';
 let participationNumber=1;
 let admissionError='';
 async function requestServerGroupAssignment(participantId){
- const response=await fetch(EDGE_FUNCTION_URL,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_ANON_KEY},cache:'no-store',body:JSON.stringify({mode:'assign_group',subject_id:participantId})});
+ const response=await fetch(EDGE_FUNCTION_URL,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_ANON_KEY},cache:'no-store',body:JSON.stringify({mode:'assign_group',subject_id:participantId,mapping_version:2})});
  if(!response.ok){const detail=await response.json().catch(()=>({}));throw new Error(detail?.error||'分组服务返回 HTTP '+response.status);}
  const data=await response.json();
  if(!data||data.ok!==true||!GROUP_CONFIG[data.group_code])throw new Error(data?.error||'服务器未返回有效分组');
  return data.group_code;
 }
 async function requestServerRepeatGroupAssignment(baseId){
- const response=await fetch(EDGE_FUNCTION_URL,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_ANON_KEY},cache:'no-store',body:JSON.stringify({mode:'assign_repeat_group',base_subject_id:baseId})});
+ const response=await fetch(EDGE_FUNCTION_URL,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_ANON_KEY},cache:'no-store',body:JSON.stringify({mode:'assign_repeat_group',base_subject_id:baseId,mapping_version:2})});
  const data=await response.json().catch(()=>({}));
  if(!response.ok||!data||data.ok!==true||!GROUP_CONFIG[data.group_code])throw new Error(data?.error||'无法为第二次参与分配顾问，请稍后重试。');
  if(data.subject_id!==baseId+'-2'||Number(data.participation_number)!==2)throw new Error('服务器返回的第二次参与编号不一致。');
@@ -665,6 +662,7 @@ async function initializeCookieAdmission(){
  baseParticipantId=baseId;
  let participantId=participationNumber===2?baseId+'-2':baseId;
  const cookieGroup=readCookie('pxe_group_code'),pairedSubject=readCookie('pxe_assignment_subject_id');
+ const cookieMappingVersion=Number(readCookie('pxe_group_mapping_version')||0);
  let groupCode='';
  const completedCookieId=readCookie('pxe_completed_participant_id');
  // A completed server-side record must not silently be reused by a fresh welcome session.
@@ -684,9 +682,7 @@ async function initializeCookieAdmission(){
  // For second participation, the server-side recorded first outcome is authoritative.
  // Do not let an old browser cookie override the diagonal assignment.
  if(participationNumber===2)groupCode=await requestServerRepeatGroupAssignment(baseId);
- else if(pairedSubject===participantId&&GROUP_CONFIG[cookieGroup])groupCode=cookieGroup;
- else if(state.subject_id===participantId&&GROUP_CONFIG[state.group_code])groupCode=state.group_code;
- else if(!pairedSubject&&cookieId===participantId&&GROUP_CONFIG[cookieGroup])groupCode=cookieGroup;
+ else if(cookieMappingVersion===2&&pairedSubject===participantId&&cookieId===participantId&&GROUP_CONFIG[cookieGroup])groupCode=cookieGroup;
  else groupCode=await requestServerGroupAssignment(participantId);
  if(!GROUP_CONFIG[groupCode])throw new Error('分组信息无效，请刷新页面重试');
 
@@ -700,6 +696,7 @@ async function initializeCookieAdmission(){
  writeCookie('pxe_participation_number',String(participationNumber));
  writeCookie('pxe_participant_id',participantId);
  writeCookie('pxe_group_code',groupCode);
+ writeCookie('pxe_group_mapping_version','2');
  writeCookie('pxe_assignment_subject_id',participantId);
  cookieAdmissionReady=
   readCookie('pxe_base_participant_id')===baseId&&
