@@ -275,7 +275,7 @@ function applyAnalysisScope(){
  const legacyTotal=allRows.filter(r=>r.market_scenario_basis==='legacy_observed_failure').length;
  const legacyIncluded=analysisRows.filter(r=>r.market_scenario_basis==='legacy_observed_failure').length;
  const liveIncluded=analysisRows.length-legacyIncluded;
- $('loadStatus').textContent='数据加载完成 · 原始记录 '+allRows.length+' 条 · 当前统计范围：'+label+'（'+analysisRows.length+' 条）· 四组样本 '+analysisRows.length+' 条（新版随机分配 '+liveIncluded+' 条；旧版共同失败行情归组 '+legacyIncluded+'/'+legacyTotal+' 条）· 异常排除 '+allRows.filter(r=>r.is_excluded).length+' 条。旧版样本未计入成功组。
+ $('loadStatus').textContent='数据加载完成 · 原始记录 '+allRows.length+' 条 · 当前统计范围：'+label+'（'+analysisRows.length+' 条）· 四组样本 '+analysisRows.length+' 条（新版随机分配 '+liveIncluded+' 条；旧版共同失败行情归组 '+legacyIncluded+'/'+legacyTotal+' 条）· 异常排除 '+allRows.filter(r=>r.is_excluded).length+' 条。旧版样本未计入成功组。';
 }
 async function loadData(){
  $('loadStatus').textContent='正在从 Supabase 分页读取全部记录……';$('refreshBtn').disabled=true;
