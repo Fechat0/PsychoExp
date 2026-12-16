@@ -313,6 +313,13 @@ function jsonResponse(status: number, payload: Record<string, unknown>) {
   return new Response(JSON.stringify(payload), { status, headers: corsHeaders });
 }
 
+function groupCodeForClient(groupCode: string, mappingVersion: unknown): string {
+  if (Number(mappingVersion) >= 2) return groupCode;
+  if (groupCode === "G3") return "G4";
+  if (groupCode === "G4") return "G3";
+  return groupCode;
+}
+
 async function assignRepeatParticipantGroup(
   baseSubjectId: string,
 ): Promise<{ groupCode: string; pairedGroupCode: string } | null> {
@@ -792,14 +799,15 @@ Deno.serve(async (request: Request) => {
           error: "The first participation must exist and the diagonal repeat assignment must be available. Please retry.",
         });
       }
-      const groupCode = assignment.groupCode;
+      const groupCode = groupCodeForClient(assignment.groupCode, body?.mapping_version);
+      const pairedGroupCode = groupCodeForClient(assignment.pairedGroupCode, body?.mapping_version);
       return jsonResponse(200, {
         ok: true,
         group_code: groupCode,
         group_type: groupCode === "G1" || groupCode === "G2" ? "human" : "ai",
         subject_id: baseSubjectId + "-2",
         participation_number: 2,
-        paired_group_code: assignment.pairedGroupCode,
+        paired_group_code: pairedGroupCode,
       });
     }
 
@@ -808,10 +816,11 @@ Deno.serve(async (request: Request) => {
       if (!subjectId || subjectId.length > 64) {
         return jsonResponse(400, { ok: false, error: "A valid participant ID is required." });
       }
-      const groupCode = await assignParticipantGroup(subjectId);
-      if (!groupCode) {
+      const assignedGroupCode = await assignParticipantGroup(subjectId);
+      if (!assignedGroupCode) {
         return jsonResponse(503, { ok: false, error: "Participant allocation is temporarily unavailable. Please refresh and try again." });
       }
+      const groupCode = groupCodeForClient(assignedGroupCode, body?.mapping_version);
       return jsonResponse(200, {
         ok: true,
         group_code: groupCode,
