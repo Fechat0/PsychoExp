@@ -63,7 +63,7 @@ const $=id=>document.getElementById(id);
 let allRows=[],analysisRows=[],charts={};
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function fmt(v,d=2){return v==null||!Number.isFinite(Number(v))?'—':Number(v).toFixed(d)}
-function rowGroupCode(r){return GROUPS[r.group_code]?r.group_code:(r.group_type==='human'?'G1':'G3')}
+function rowGroupCode(r){if(GROUPS[r.group_code])return r.group_code;return r.group_type==='human'?(r.market_scenario==='success'?'G1':'G2'):(r.market_scenario==='success'?'G3':'G4')}
 function groupRows(code){return analysisRows.filter(r=>rowGroupCode(r)===code&&(r.market_scenario==='success'||r.market_scenario==='failure'))}
 function advisorRows(type){return analysisRows.filter(r=>r.group_type===type)}
 function avg(rows,key){
