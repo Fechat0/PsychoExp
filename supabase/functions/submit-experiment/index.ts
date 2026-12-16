@@ -139,21 +139,41 @@ function validatePayload(body: unknown): string | null {
   if (groupAdvisor[body.group_code] !== body.group_type) {
     return "group_code does not match the assigned advisor type.";
   }
-  const groupOutcome: Record<string, string> = {
-    G1: "success",
-    G2: "failure",
-    G3: "failure",
-    G4: "success",
-  };
-  const marketScenario = body.market_scenario === undefined ? "legacy_common" : body.market_scenario;
+  let marketScenario = body.market_scenario === undefined ? "legacy_common" : body.market_scenario;
   if (typeof marketScenario !== "string" ||
       !["success", "failure", "legacy_common"].includes(marketScenario)) {
     return "market_scenario must be success, failure, or legacy_common.";
   }
-  if (marketScenario !== "legacy_common" && groupOutcome[body.group_code] !== marketScenario) {
+
+  // Backward compatibility: older pages used G3=AI/failure and G4=AI/success.
+  // The canonical mapping is now G3=AI/success and G4=AI/failure.
+  // A legacy_common payload represents the old shared path, whose observed outcome was failure.
+  if (marketScenario === "legacy_common" ||
+      body.market_scenario_basis === "retrospective_balanced" ||
+      body.market_scenario_basis === "legacy_observed_failure") {
+    marketScenario = "failure";
+    body.group_code = body.group_type === "human" ? "G2" : "G4";
+    body.market_scenario_basis = "legacy_observed_failure";
+  } else if (body.group_type === "ai" && body.group_code === "G3" && marketScenario === "failure") {
+    body.group_code = "G4";
+  } else if (body.group_type === "ai" && body.group_code === "G4" && marketScenario === "success") {
+    body.group_code = "G3";
+  }
+
+  const groupOutcome: Record<string, string> = {
+    G1: "success",
+    G2: "failure",
+    G3: "success",
+    G4: "failure",
+  };
+  if (groupOutcome[body.group_code as string] !== marketScenario) {
     return "market_scenario does not match the assigned experiment group.";
   }
   body.market_scenario = marketScenario;
+  if (body.market_scenario_basis === undefined) body.market_scenario_basis = "live_randomized";
+  if (!["live_randomized", "retrospective_balanced", "legacy_observed_failure"].includes(String(body.market_scenario_basis))) {
+    return "market_scenario_basis is invalid.";
+  }
 
   const suggestion = body.participant_suggestion ?? "";
   if (typeof suggestion !== "string" || suggestion.length > 2000) {
@@ -219,7 +239,7 @@ async function verifyRepeatParticipationPair(
   if (serverKey.isJwt) headers["Authorization"] = "Bearer " + serverKey.value;
 
   const url = new URL(projectUrl + "/rest/v1/experiment_data");
-  url.searchParams.set("select", "subject_id,base_subject_id,participation_number,group_code,group_type,market_scenario");
+  url.searchParams.set("select", "subject_id,base_subject_id,participation_number,group_code,group_type,market_scenario,market_scenario_basis");
   url.searchParams.set("subject_id", "eq." + baseId);
   url.searchParams.set("participation_number", "eq.1");
   url.searchParams.set("limit", "1");
@@ -241,15 +261,29 @@ async function verifyRepeatParticipationPair(
     if (first.group_type === body.group_type) {
       return "The second participation must use the opposite advisor type from the first participation.";
     }
-    // Legacy second-participation records were collected before market scenarios were
-    // tracked explicitly. Preserve their historical opposite-advisor pairing on idempotent
-    // retries; new records must use the exact opposite advisor AND opposite outcome.
-    if (body.market_scenario === "legacy_common") return null;
+
+    // Historical repeat submissions are immutable. For an idempotent retry, align the
+    // incoming group/scenario with the already stored canonical record before comparison.
+    if (first.market_scenario_basis === "legacy_observed_failure") {
+      const existingRepeat = await getExistingSubmission(projectUrl, serverKey, String(body.subject_id ?? ""));
+      if (existingRepeat && Number(existingRepeat.participation_number) === 2) {
+        if (existingRepeat.group_type !== body.group_type) {
+          return "The submitted second participation does not use the opposite advisor type.";
+        }
+        body.group_code = existingRepeat.group_code;
+        body.market_scenario = existingRepeat.market_scenario;
+        body.market_scenario_basis = "legacy_observed_failure";
+        return null;
+      }
+      if (body.market_scenario_basis === "legacy_observed_failure" && body.market_scenario === "failure") {
+        return null;
+      }
+    }
 
     const firstOutcome = first.market_scenario === "success" ? "success" : "failure";
     const expectedSecondGroup =
       first.group_type === "human"
-        ? (firstOutcome === "success" ? "G3" : "G4")
+        ? (firstOutcome === "success" ? "G4" : "G3")
         : (firstOutcome === "success" ? "G2" : "G1");
     const expectedSecondScenario = firstOutcome === "success" ? "failure" : "success";
     if (String(body.group_code ?? "") !== expectedSecondGroup ||
